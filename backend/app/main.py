@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+from app.api.auth import router as auth_router
 
 from app.core.config import get_settings
 from app.core.database import engine
@@ -26,7 +27,7 @@ app = FastAPI(
     title=get_settings().app_name,
     lifespan=lifespan,
 )
-
+app.include_router(auth_router, prefix="/api/v1")
 
 @app.get("/health", tags=["Health"])
 def health() -> dict[str, str]:
