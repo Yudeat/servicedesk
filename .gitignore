@@ -28,3 +28,6 @@ next-env.d.ts
 # Docker volumes / local data
 postgres_data/
 *.log
+
+# Track configuration examples
+!.env.example

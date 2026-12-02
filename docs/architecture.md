@@ -1,54 +1,478 @@
-# ServiceDesk Architecture
+# ServiceDesk Architecture and Database Design
 
-## Stack
-- FastAPI with synchronous SQLAlchemy
-- PostgreSQL with Alembic migrations
-- React, TypeScript, Vite, and Tailwind
+## 1. Technology Stack
+
+### Backend
+- Python 3.11+
+- FastAPI
+- Synchronous SQLAlchemy
+- PostgreSQL
+- Alembic migrations
+- Pydantic validation
+- JWT authentication
+- Argon2 password hashing
+
+### Frontend
+- Next.js App Router
+- React
+- TypeScript
+- Tailwind CSS
+- Reusable UI components
+
+### Infrastructure and Testing
+- Docker and Docker Compose
 - Pytest
-- Docker Compose
+- Separate PostgreSQL instance for integration testing
 
-## Booking model
-Bookings are requests for a preferred service date and time.
-Multiple customers may request the same service at the same time.
-Staff assignment, guaranteed capacity, and overlap scheduling are
-outside the MVP.
+## 2. Application Structure
 
-## Roles
-- CUSTOMER
-- ADMIN
+### Backend
 
-Public registration always creates a CUSTOMER.
-Admins are provisioned through an explicit management command.
+The backend separates responsibilities into:
 
-## Authorization
-Backend endpoints enforce authentication and role permissions.
-Customer booking operations also enforce ownership.
-Frontend route guards are for usability, not security.
+| Directory | Responsibility |
+|---|---|
+| `app/api/` | HTTP routes and authorization dependencies |
+| `app/schemas/` | Request and response validation |
+| `app/models/` | SQLAlchemy entities and relationships |
+| `app/services/` | Application business logic |
+| `app/core/` | Configuration, database, security, and error handling |
+| `app/commands/` | Administrative account provisioning |
+| `migrations/` | Versioned database changes |
+| `tests/` | Automated verification |
 
-## Booking transitions
-PENDING -> CONFIRMED or CANCELLED
-CONFIRMED -> IN_PROGRESS or CANCELLED
-IN_PROGRESS -> COMPLETED
+FastAPI routers are registered under `/api/v1`.
 
-COMPLETED and CANCELLED are terminal.
+### Frontend
 
-Customers may cancel only their own PENDING or CONFIRMED bookings.
-Admins may perform valid transitions, but cannot bypass the state machine.
+The frontend uses the Next.js App Router.
 
-## Historical records
-Services are deactivated rather than deleted.
-Bookings preserve price and duration snapshots.
-Existing bookings remain available after service deactivation.
+| Directory | Responsibility |
+|---|---|
+| `src/app/` | Pages and frontend API routes |
+| `src/components/` | Shared UI and feature components |
+| `src/lib/server/` | Server-side backend communication |
+| `src/lib/` | Client utilities and shared types |
 
-## Time handling
-API booking timestamps must include a timezone.
-The frontend displays the timezone alongside appointment times.
+The frontend provides separate customer and administrator workspaces.
 
-## Concurrency
-Status changes must validate the current state within a transaction.
-Competing updates must not overwrite each other silently.
-Request duplication and service capacity are separate concerns.
+## 3. Request Flow
 
-## Non-goals
-Payments, provider scheduling, recurring bookings, rescheduling,
-notifications, Redis, and WebSockets.
+```text
+Browser
+   |
+   v
+Next.js pages and frontend API routes
+   |
+   v
+FastAPI API routes
+   |
+   v
+Application services
+   |
+   v
+SQLAlchemy
+   |
+   v
+PostgreSQL
+```
+
+Next.js server-side utilities communicate with the backend.
+
+Frontend mutation routes perform origin and content-type checks before
+handling requests. Backend authorization remains responsible for
+protecting data and restricted operations.
+
+## 4. Authentication and Authorization
+
+The application has two roles:
+
+- `CUSTOMER`
+- `ADMIN`
+
+Public registration is intended to create customer accounts.
+Administrators are provisioned through the management command:
+
+```text
+backend/app/commands/create_admin.py
+```
+
+The command validates account details, hashes the password, creates an
+active administrator, and refuses to change an account whose email
+already exists.
+
+### Frontend Session Handling
+
+- JWTs are stored in HTTP-only cookies.
+- Cookies use `SameSite=Lax`.
+- Production session cookies use the `Secure` attribute and a
+  `__Host-` name prefix.
+- Protected pages retrieve the current profile from the backend.
+- Missing or rejected authentication redirects to login.
+- Administrator page guards reject customer access.
+- Unexpected backend errors are not treated as successful authentication.
+
+### Backend Access Rules
+
+The required access rules are:
+
+- Protected endpoints require valid authentication.
+- Administrative operations require the administrator role.
+- Customers can access and modify only their own bookings.
+- Booking ownership must be checked on the backend.
+
+Frontend guards and navigation visibility improve usability; they are
+not substitutes for backend authorization.
+
+## 5. Database Overview
+
+The database contains three core entities:
+
+- Users
+- Services
+- Bookings
+
+Each entity inherits the shared record fields:
+
+| Field | Definition |
+|---|---|
+| `id` | UUID primary key generated by the application |
+| `created_at` | Timezone-aware timestamp with database default |
+| `updated_at` | Timezone-aware timestamp with database default and SQLAlchemy update behavior |
+
+`updated_at` is refreshed through SQLAlchemy's configured update behavior.
+The model does not define a database trigger for arbitrary SQL updates.
+
+### Entity Relationships
+
+- One user can have zero or more bookings.
+- One service can have zero or more bookings.
+- Each booking references exactly one user and one service.
+
+```mermaid
+erDiagram
+    USERS ||--o{ BOOKINGS : creates
+    SERVICES ||--o{ BOOKINGS : requested_for
+
+    USERS {
+        uuid id PK
+        varchar email UK
+        varchar full_name
+        varchar hashed_password
+        enum role
+        boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    SERVICES {
+        uuid id PK
+        varchar name
+        text description
+        numeric price
+        integer duration_minutes
+        boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    BOOKINGS {
+        uuid id PK
+        uuid customer_id FK
+        uuid service_id FK
+        timestamptz scheduled_at
+        text notes
+        enum status
+        numeric total_price
+        integer duration_minutes
+        timestamptz created_at
+        timestamptz updated_at
+    }
+```
+
+## 6. Users Table
+
+| Field | Definition |
+|---|---|
+| `id` | UUID primary key |
+| `email` | Unique string, maximum 254 characters |
+| `full_name` | String, maximum 120 characters |
+| `hashed_password` | String, maximum 255 characters |
+| `role` | PostgreSQL enum named `user_role` |
+| `is_active` | Boolean, defaults to true |
+| `created_at` | Timezone-aware timestamp |
+| `updated_at` | Timezone-aware timestamp |
+
+The role defaults to `CUSTOMER` at both the application and database
+levels.
+
+Passwords are represented by hashes, not plaintext values.
+
+The `bookings` relationship links users to their booking records.
+
+## 7. Services Table
+
+| Field | Definition |
+|---|---|
+| `id` | UUID primary key |
+| `name` | String, maximum 150 characters |
+| `description` | Text |
+| `price` | Numeric with precision 12 and scale 2 |
+| `duration_minutes` | Integer |
+| `is_active` | Boolean, defaults to true |
+| `created_at` | Timezone-aware timestamp |
+| `updated_at` | Timezone-aware timestamp |
+
+### Constraints
+
+- `price >= 0`
+- `duration_minutes > 0`
+
+Prices use decimal database storage rather than floating-point storage.
+
+The `is_active` field supports service deactivation. Deactivation can
+remove a service from the active catalog without deleting its historical
+booking relationships.
+
+## 8. Bookings Table
+
+| Field | Definition |
+|---|---|
+| `id` | UUID primary key |
+| `customer_id` | Foreign key to `users.id` |
+| `service_id` | Foreign key to `services.id` |
+| `scheduled_at` | Timezone-aware timestamp |
+| `notes` | Nullable text |
+| `status` | PostgreSQL enum named `booking_status` |
+| `total_price` | Numeric with precision 12 and scale 2 |
+| `duration_minutes` | Integer snapshot |
+| `created_at` | Timezone-aware timestamp |
+| `updated_at` | Timezone-aware timestamp |
+
+The status defaults to `PENDING` at both the application and database
+levels.
+
+### Constraints
+
+- `total_price >= 0`
+- `duration_minutes > 0`
+- `customer_id` references an existing user.
+- `service_id` references an existing service.
+
+Both foreign keys use `ON DELETE RESTRICT`.
+
+Referenced users and services cannot be physically deleted while booking
+records depend on them.
+
+### Indexes
+
+The booking model defines:
+
+- Composite index on `(customer_id, created_at)`
+- Composite index on `(status, scheduled_at)`
+- Index on `service_id`
+- Index on `scheduled_at`
+
+These indexes support common customer-history, administrative-filtering,
+service-reference, and scheduling queries.
+
+Their effectiveness should be evaluated against actual query plans as
+data volume grows.
+
+## 9. Historical Booking Records
+
+Bookings contain separate fields for:
+
+- Booked price: `total_price`
+- Booked duration: `duration_minutes`
+
+These fields support preserving the terms of a booking independently of
+later service edits.
+
+The intended behavior is:
+
+- Service edits do not change existing booking snapshots.
+- Deactivated services remain associated with historical bookings.
+- Existing bookings remain available after service deactivation.
+
+Snapshot assignment and immutability are application-service
+responsibilities; the database fields alone do not enforce them.
+
+## 10. Booking Model and Capacity
+
+Bookings represent requests for a preferred service date and time.
+
+The schema does not define a uniqueness or exclusion constraint that
+prevents multiple requests for the same service and time.
+
+The MVP does not provide:
+
+- Staff assignment
+- Guaranteed appointment capacity
+- Provider availability calendars
+- Overlap scheduling
+
+A requested time should not be presented as guaranteed capacity.
+
+## 11. Booking Status Transitions
+
+The required state machine is:
+
+```text
+PENDING      → CONFIRMED or CANCELLED
+CONFIRMED    → IN_PROGRESS or CANCELLED
+IN_PROGRESS  → COMPLETED
+COMPLETED    → terminal
+CANCELLED    → terminal
+```
+
+Customers may cancel only their own eligible `PENDING` or `CONFIRMED`
+bookings.
+
+Administrators may perform valid transitions but must not bypass the
+ordinary state machine.
+
+The PostgreSQL enum restricts stored status values. Transition rules must
+be enforced separately by the application services.
+
+Transition logic is located in:
+
+```text
+backend/app/services/booking_states.py
+```
+
+## 12. Time Handling
+
+The booking model stores timezone-aware timestamps.
+
+The API is intended to require timezone information for booking
+timestamps. Frontend booking displays should make the displayed timezone
+clear.
+
+Timezone-aware storage does not by itself establish customer-local
+display rules; request validation and frontend formatting must be checked
+separately.
+
+## 13. Transactions and Concurrency
+
+Concurrent booking creation and booking status updates are different
+concerns.
+
+### Status Updates
+
+The required behavior is:
+
+- Validate the current state within a transaction.
+- Reject invalid transitions.
+- Prevent competing updates from silently overwriting each other.
+- Enforce customer ownership and administrator permissions.
+
+The exact locking or conditional-update mechanism must be verified in
+the booking service implementation and concurrency tests.
+
+### Capacity and Duplicate Requests
+
+Preventing lost status updates does not automatically prevent:
+
+- Duplicate submissions
+- Multiple requests for the same service and time
+- Appointment overbooking
+
+These require separately defined business rules, idempotency, or capacity
+management.
+
+## 14. Migrations
+
+Alembic manages versioned schema changes.
+
+The migration verification script currently expects revision:
+
+```text
+6fdc72762a4f
+```
+
+The script verifies an isolated, empty test database before testing a
+downgrade and re-upgrade cycle.
+
+When introducing migrations, review and update the expected revision in
+the verification script as appropriate.
+
+Model definitions and applied migration schemas should remain consistent.
+
+## 15. Docker Architecture
+
+The application Compose file defines:
+
+| Service | Responsibility |
+|---|---|
+| `db` | Application PostgreSQL instance |
+| `migrate` | Apply Alembic migrations |
+| `backend` | Serve FastAPI |
+| `frontend` | Serve Next.js |
+
+Startup order:
+
+```text
+PostgreSQL healthy
+        ↓
+Migrations complete successfully
+        ↓
+Backend ready
+        ↓
+Frontend starts
+```
+
+Application database data is stored in the persistent `postgres_data`
+volume.
+
+Integration tests use a separate Compose file and temporary PostgreSQL
+storage on host port `5434`.
+
+Secrets are supplied through private environment configuration and are
+excluded from image build contexts.
+
+## 16. Testing
+
+The repository includes tests covering areas such as:
+
+- Authentication
+- Password and JWT utilities
+- Role-based authorization
+- Service schemas and API behavior
+- Booking schemas and API behavior
+- Booking-state transitions
+- Error handling
+- Database-backed integration
+- Concurrent booking operations
+
+Test-file presence is not proof of passing verification. Record the
+actual results when preparing the submission.
+
+See the root README for test setup and execution commands.
+
+## 17. Non-Goals
+
+The MVP does not include:
+
+- Payments
+- Provider scheduling
+- Recurring bookings
+- Rescheduling
+- Booking notifications
+- Redis caching
+- WebSocket updates
+
+## 18. Review Scope
+
+This document describes the supplied model definitions, frontend session
+utilities, application structure, and intended booking rules.
+
+Before submission, verify:
+
+- Backend authorization and booking ownership checks
+- Actual state-transition enforcement
+- Transaction and concurrency behavior
+- Snapshot preservation after service edits
+- Timezone validation and display
+- Consistency between models and migrations
+- Passing automated checks and end-to-end workflows
