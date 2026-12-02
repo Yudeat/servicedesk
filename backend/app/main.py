@@ -1,10 +1,14 @@
 import logging
 from contextlib import asynccontextmanager
+from app.api.users import router as users_router
+from app.api.bookings import router as bookings_router
 
 from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from app.api.auth import router as auth_router
+from app.api.services import router as services_router
+from app.api.admin_bookings import router as admin_bookings_router
 
 from app.core.config import get_settings
 from app.core.database import engine
@@ -28,6 +32,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(auth_router, prefix="/api/v1")
+app.include_router(users_router, prefix="/api/v1")
+app.include_router(services_router, prefix="/api/v1")
+app.include_router(bookings_router, prefix="/api/v1")
+app.include_router(admin_bookings_router, prefix="/api/v1")
 
 @app.get("/health", tags=["Health"])
 def health() -> dict[str, str]:
