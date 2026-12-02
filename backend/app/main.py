@@ -2,6 +2,7 @@ import logging
 from contextlib import asynccontextmanager
 from app.api.users import router as users_router
 from app.api.bookings import router as bookings_router
+from app.core.errors import register_exception_handlers
 
 from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
@@ -31,6 +32,12 @@ app = FastAPI(
     title=get_settings().app_name,
     lifespan=lifespan,
 )
+app = FastAPI(
+    title=get_settings().app_name,
+    lifespan=lifespan,
+)
+register_exception_handlers(app)
+
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")
 app.include_router(services_router, prefix="/api/v1")
@@ -47,8 +54,8 @@ def readiness() -> dict[str, str]:
     try:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
-    except SQLAlchemyError:
-        logger.exception("Database readiness check failed")
+    except SQLAlchemyError as exc:
+        logger.error("Database readiness check failed: %s", type(exc).__name__,)
         raise HTTPException(
             status_code=503,
             detail="Database unavailable",
