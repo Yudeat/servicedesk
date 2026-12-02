@@ -27,6 +27,7 @@ import {
 
 export const metadata: Metadata = {
   title: "Services | ServiceDesk",
+  description: "Explore available services and find the right option for you.",
 };
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -78,16 +79,13 @@ async function ServicesContent({ searchParams }: ServicesPageProps) {
   const maxPrice = first(params.max_price);
   const rawSort = first(params.sort) || "name_asc";
   const page = Number(first(params.page) || "1");
+  const hasFilters = Boolean(search || minPrice || maxPrice);
 
   let result: ServiceList | null = null;
   let error: string | null = null;
 
   try {
-    if (
-      !Number.isSafeInteger(page) ||
-      page < 1 ||
-      page > 100_000
-    ) {
+    if (!Number.isSafeInteger(page) || page < 1 || page > 100_000) {
       throw new ApiError(422, "Invalid page number.");
     }
 
@@ -104,29 +102,21 @@ async function ServicesContent({ searchParams }: ServicesPageProps) {
       order: sorting.order,
     });
 
-    if (search) {
-      query.set("search", search);
-    }
-
-    if (minPrice) {
-      query.set("min_price", minPrice);
-    }
-
-    if (maxPrice) {
-      query.set("max_price", maxPrice);
-    }
+    if (search) query.set("search", search);
+    if (minPrice) query.set("min_price", minPrice);
+    if (maxPrice) query.set("max_price", maxPrice);
 
     result = await getServices(query);
   } catch (cause) {
-    // Preserve framework redirect signals and unexpected failures.
+    // Preserve framework redirects and unexpected failures.
     if (!(cause instanceof ApiError)) {
       throw cause;
     }
 
     error =
-      typeof cause.detail === "string"
+      typeof cause.detail === "string" && cause.detail
         ? cause.detail
-        : "Check your filters and try again.";
+        : "Unable to load services. Please try again.";
   }
 
   function pageHref(targetPage: number): string {
@@ -135,17 +125,9 @@ async function ServicesContent({ searchParams }: ServicesPageProps) {
       page: String(targetPage),
     });
 
-    if (search) {
-      query.set("search", search);
-    }
-
-    if (minPrice) {
-      query.set("min_price", minPrice);
-    }
-
-    if (maxPrice) {
-      query.set("max_price", maxPrice);
-    }
+    if (search) query.set("search", search);
+    if (minPrice) query.set("min_price", minPrice);
+    if (maxPrice) query.set("max_price", maxPrice);
 
     return `/services?${query.toString()}`;
   }
@@ -158,96 +140,108 @@ async function ServicesContent({ searchParams }: ServicesPageProps) {
     <>
       <AppHeader />
 
-      <main className="mx-auto w-full max-w-6xl space-y-8 px-4 py-10 sm:px-6">
-        <div className="space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight">
-            Available services
-          </h1>
-          <p className="text-muted-foreground">
-            Browse services and find the right option for your needs.
+      <main className="mx-auto w-full max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-12">
+        <header className="space-y-3 rounded-2xl border bg-muted/30 p-6 sm:p-8">
+          <p className="text-sm font-medium text-primary">
+            Service catalog
           </p>
-        </div>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            Find the right service
+          </h1>
+          <p className="max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
+            Explore available services, compare prices and estimated
+            durations, and choose what works for you.
+          </p>
+        </header>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Find a service</CardTitle>
-            <CardDescription>
-              Search by name or description and narrow your price range.
-            </CardDescription>
-          </CardHeader>
+        <section aria-labelledby="filters-heading">
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                <h2 id="filters-heading" className="text-lg font-semibold">
+                  Refine your search
+                </h2>
+              </CardTitle>
+              <CardDescription>
+                Search by name or description, or narrow your price range.
+              </CardDescription>
+            </CardHeader>
 
-          <CardContent>
-            <form
-              action="/services"
-              method="get"
-              className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-            >
-              <div className="space-y-2">
-                <Label htmlFor="service-search">Search</Label>
-                <Input
-                  id="service-search"
-                  name="search"
-                  placeholder="For example, laptop"
-                  defaultValue={search}
-                  maxLength={150}
-                />
-              </div>
+            <CardContent>
+              <form
+                action="/services"
+                method="get"
+                className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+              >
+                <div className="space-y-2">
+                  <Label htmlFor="service-search">Search services</Label>
+                  <Input
+                    id="service-search"
+                    name="search"
+                    type="search"
+                    placeholder="Search by name or keyword"
+                    defaultValue={search}
+                    maxLength={150}
+                    className="min-h-10"
+                  />
+                </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="service-min-price">Minimum price</Label>
-                <Input
-                  id="service-min-price"
-                  name="min_price"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  defaultValue={minPrice}
-                  placeholder="Any"
-                />
-              </div>
+                <div className="space-y-2">
+                  <Label htmlFor="service-min-price">Minimum price</Label>
+                  <Input
+                    id="service-min-price"
+                    name="min_price"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    defaultValue={minPrice}
+                    placeholder="No minimum"
+                    className="min-h-10"
+                  />
+                </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="service-max-price">Maximum price</Label>
-                <Input
-                  id="service-max-price"
-                  name="max_price"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  defaultValue={maxPrice}
-                  placeholder="Any"
-                />
-              </div>
+                <div className="space-y-2">
+                  <Label htmlFor="service-max-price">Maximum price</Label>
+                  <Input
+                    id="service-max-price"
+                    name="max_price"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    defaultValue={maxPrice}
+                    placeholder="No maximum"
+                    className="min-h-10"
+                  />
+                </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="service-sort">Sort by</Label>
-                <select
-                  id="service-sort"
-                  name="sort"
-                  defaultValue={rawSort}
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                >
-                  {Object.entries(SORT_OPTIONS).map(([value, option]) => (
-                    <option key={value} value={value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                <div className="space-y-2">
+                  <Label htmlFor="service-sort">Sort by</Label>
+                  <select
+                    id="service-sort"
+                    name="sort"
+                    defaultValue={rawSort}
+                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  >
+                    {Object.entries(SORT_OPTIONS).map(([value, option]) => (
+                      <option key={value} value={value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <div className="flex items-center gap-4 sm:col-span-2 lg:col-span-4">
-                <Button type="submit">Apply filters</Button>
-
-                <Link
-                  href="/services"
-                  className="text-sm text-muted-foreground underline underline-offset-4"
-                >
-                  Clear filters
-                </Link>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+                <div className="flex flex-wrap gap-3 border-t pt-4 sm:col-span-2 lg:col-span-4">
+                  <Button type="submit" className="min-h-10">
+                    Apply filters
+                  </Button>
+                  <Button asChild variant="ghost" className="min-h-10">
+                    <Link href="/services">Reset filters</Link>
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </section>
 
         {error && (
           <Alert variant="destructive" role="alert">
@@ -257,27 +251,49 @@ async function ServicesContent({ searchParams }: ServicesPageProps) {
         )}
 
         {result && (
-          <>
-            <p className="text-sm text-muted-foreground">
-              {result.total} matching{" "}
-              {result.total === 1 ? "service" : "services"}
-            </p>
+          <section aria-labelledby="results-heading" className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2
+                id="results-heading"
+                className="text-xl font-semibold tracking-tight"
+              >
+                {hasFilters ? "Search results" : "Available services"}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                {result.total} {result.total === 1 ? "service" : "services"}
+                {hasFilters ? " found" : " available"}
+              </p>
+            </div>
 
             {result.items.length === 0 ? (
               <Card>
-                <CardContent className="space-y-2 py-8 text-center">
-                  <h2 className="font-semibold">No services found</h2>
+                <CardContent className="flex flex-col items-center gap-4 py-10 text-center sm:py-14">
+                  <div className="space-y-2">
+                    <h3 className="text-lg font-semibold">
+                      {page > 1
+                        ? "No services on this page"
+                        : hasFilters
+                          ? "No matching services"
+                          : "No services available yet"}
+                    </h3>
+                    <p className="max-w-md text-sm leading-6 text-muted-foreground">
+                      {page > 1
+                        ? "Return to the first page to view the available results."
+                        : hasFilters
+                          ? "Try a different keyword or a wider price range."
+                          : "Please check back later for available services."}
+                    </p>
+                  </div>
 
-                  <p className="text-sm text-muted-foreground">
-                    Try different filters or return to the first page.
-                  </p>
-
-                  <Link
-                    href="/services"
-                    className="inline-block text-sm underline underline-offset-4"
-                  >
-                    View available services
-                  </Link>
+                  {(hasFilters || page > 1) && (
+                    <Button asChild variant="outline">
+                      <Link
+                        href={page > 1 ? pageHref(1) : "/services"}
+                      >
+                        {page > 1 ? "Go to first page" : "Clear filters"}
+                      </Link>
+                    </Button>
+                  )}
                 </CardContent>
               </Card>
             ) : (
@@ -287,40 +303,55 @@ async function ServicesContent({ searchParams }: ServicesPageProps) {
                     `/services/${encodeURIComponent(service.id)}`;
 
                   return (
-                    <Card key={service.id} className="h-full">
-                      <CardHeader>
+                    <Card
+                      key={service.id}
+                      className="h-full transition-shadow hover:shadow-md"
+                    >
+                      <CardHeader className="space-y-3">
                         <CardTitle>
-                          <Link
-                            href={detailsHref}
-                            className="hover:underline"
-                          >
-                            {service.name}
-                          </Link>
+                          <h3 className="break-words text-lg font-semibold">
+                            <Link
+                              href={detailsHref}
+                              className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              {service.name}
+                            </Link>
+                          </h3>
                         </CardTitle>
 
-                        <CardDescription className="line-clamp-3">
+                        <CardDescription className="line-clamp-3 break-words leading-6">
                           {service.description}
                         </CardDescription>
                       </CardHeader>
 
-                      <CardContent className="flex flex-wrap justify-between gap-3 text-sm">
-                        <span className="font-semibold">
-                          Price: {Number(service.price).toFixed(2)}
-                        </span>
+                      <CardContent className="mt-auto space-y-5 pt-2">
+                        <dl className="grid grid-cols-2 gap-4 border-t pt-4">
+                          <div className="min-w-0">
+                            <dt className="text-xs text-muted-foreground">
+                              Service price
+                            </dt>
+                            <dd className="mt-1 break-words text-lg font-semibold tabular-nums">
+                              {Number(service.price).toFixed(2)}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-xs text-muted-foreground">
+                              Estimated duration
+                            </dt>
+                            <dd className="mt-1 font-medium">
+                              {service.duration_minutes} min
+                            </dd>
+                          </div>
+                        </dl>
 
-                        <span className="text-muted-foreground">
-                          {service.duration_minutes} minutes
-                        </span>
-
-                        <Link
-                          href={detailsHref}
-                          className="w-full text-sm font-medium underline underline-offset-4"
-                        >
-                          View details
-                          <span className="sr-only">
-                            {" "}for {service.name}
-                          </span>
-                        </Link>
+                        <Button asChild variant="outline" className="w-full">
+                          <Link href={detailsHref}>
+                            View details
+                            <span className="sr-only">
+                              {" "}for {service.name}
+                            </span>
+                          </Link>
+                        </Button>
                       </CardContent>
                     </Card>
                   );
@@ -328,58 +359,91 @@ async function ServicesContent({ searchParams }: ServicesPageProps) {
               </div>
             )}
 
-            <nav
-              aria-label="Service pagination"
-              className="flex flex-wrap items-center justify-between gap-4"
-            >
-              {page > 1 ? (
-                <Link
-                  href={pageHref(page - 1)}
-                  className="rounded-md border px-4 py-2 text-sm hover:bg-accent"
-                >
-                  Previous
-                </Link>
-              ) : (
-                <span />
-              )}
+            {(result.total > 0 || page > 1) && (
+              <nav
+                aria-label="Service pagination"
+                className="flex flex-wrap items-center justify-between gap-4 border-t pt-5"
+              >
+                <div>
+                  {page > 1 ? (
+                    <Button asChild variant="outline">
+                      <Link href={pageHref(page - 1)}>Previous</Link>
+                    </Button>
+                  ) : (
+                    <Button variant="outline" disabled>
+                      Previous
+                    </Button>
+                  )}
+                </div>
 
-              <span className="text-sm text-muted-foreground">
-                Page {page} · {totalPages} total{" "}
-                {totalPages === 1 ? "page" : "pages"}
-              </span>
+                <p className="text-sm text-muted-foreground">
+                  {page <= totalPages
+                    ? `Page ${page} of ${totalPages}`
+                    : `Page ${page} · ${totalPages} available`}
+                </p>
 
-              {page < totalPages ? (
-                <Link
-                  href={pageHref(page + 1)}
-                  className="rounded-md border px-4 py-2 text-sm hover:bg-accent"
-                >
-                  Next
-                </Link>
-              ) : (
-                <span />
-              )}
-            </nav>
-          </>
+                <div>
+                  {page < totalPages ? (
+                    <Button asChild variant="outline">
+                      <Link href={pageHref(page + 1)}>Next</Link>
+                    </Button>
+                  ) : (
+                    <Button variant="outline" disabled>
+                      Next
+                    </Button>
+                  )}
+                </div>
+              </nav>
+            )}
+          </section>
         )}
       </main>
     </>
   );
 }
 
-export default function ServicesPage({
-  searchParams,
-}: ServicesPageProps) {
+function ServicesLoading() {
   return (
-    <Suspense
-      fallback={
-        <main
-          role="status"
-          className="mx-auto w-full max-w-6xl px-4 py-10 text-muted-foreground"
-        >
-          Loading services...
-        </main>
-      }
+    <main
+      aria-busy="true"
+      aria-label="Loading services"
+      className="mx-auto w-full max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-12"
     >
+      <p role="status" className="sr-only">
+        Loading services...
+      </p>
+
+      <div
+        aria-hidden="true"
+        className="space-y-8 motion-safe:animate-pulse"
+      >
+        <div className="space-y-4 rounded-2xl border bg-muted/30 p-6 sm:p-8">
+          <div className="h-4 w-28 rounded bg-muted" />
+          <div className="h-10 w-3/4 max-w-md rounded bg-muted" />
+          <div className="h-4 w-full max-w-xl rounded bg-muted" />
+        </div>
+
+        <div className="h-56 rounded-xl border bg-muted/30" />
+
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }, (_, index) => (
+            <div key={index} className="space-y-4 rounded-xl border p-6">
+              <div className="h-6 w-3/4 rounded bg-muted" />
+              <div className="h-4 w-full rounded bg-muted" />
+              <div className="h-4 w-5/6 rounded bg-muted" />
+              <div className="h-12 rounded bg-muted" />
+              <div className="h-9 rounded bg-muted" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+export default function ServicesPage({ searchParams }: ServicesPageProps) {
+  return (
+    <Suspense fallback={<ServicesLoading />}>
       <ServicesContent searchParams={searchParams} />
     </Suspense>
   );
