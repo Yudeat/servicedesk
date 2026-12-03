@@ -14,7 +14,7 @@ Customers browse services, submit booking requests, and track their progress. Ad
 | Backend API | https://servicedesk-kjrm.onrender.com |
 | API documentation (Swagger) | https://servicedesk-kjrm.onrender.com/docs |
 | Readiness check | https://servicedesk-kjrm.onrender.com/health/ready |
-| Demo video | <!-- TODO: paste video link --> |
+| Demo video | https://youtu.be/b2GQPgpR_vU
 | Architecture notes | [docs/architecture.md](docs/architecture.md) |
 
 **Reviewer access:** register a customer account in the app. Administrator credentials are supplied with the submission.
@@ -542,7 +542,7 @@ APP_ORIGIN=https://servicedesk-bay.vercel.app
 
 - **Repository:** https://github.com/Yudeat/servicedesk
 - **Live application:** https://servicedesk-bay.vercel.app
-- **Demo video:** <!-- TODO: paste link -->
+- **Demo video:** https://youtu.be/b2GQPgpR_vU
 - **Administrator access:** supplied with the submission
 
 Passwords, JWT secrets, database connection strings, private environment files, and database backups are never committed. The committed `.env.example` files contain placeholders only.
