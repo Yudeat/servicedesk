@@ -31,3 +31,4 @@ postgres_data/
 
 # Track configuration examples
 !.env.example
+.neon
