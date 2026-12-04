@@ -167,7 +167,7 @@ jobs:
           #   NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL }}
 
       - name: Scan image with Trivy
-        uses: aquasecurity/trivy-action@0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           version: v0.77.0
           image-ref: frontend-scan:ci
