@@ -5,9 +5,9 @@ name: Frontend CI
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
-    branches: [main]
+    branches: [master]
 
 permissions:
   contents: read
@@ -220,31 +220,44 @@ jobs:
         run: |
           set -euo pipefail
 
-          require_result() {
-            local job="\$1"
-            local actual="\$2"
-            local expected="\$3"
+          echo "Changes: $CHANGES_RESULT"
+          echo "Frontend changed: $FRONTEND_CHANGED"
+          echo "Secrets scan: $SECRETS_RESULT"
+          echo "Verify: $VERIFY_RESULT"
+          echo "Docker: $DOCKER_RESULT"
 
-            if [[ "$actual" != "$expected" ]]; then
-              echo "::error::$job returned '$actual'; expected '$expected'"
-              exit 1
-            fi
-          }
+          if [[ "$CHANGES_RESULT" != "success" ]]; then
+            echo "::error::Change detection did not succeed"
+            exit 1
+          fi
 
-          require_result "changes" "$CHANGES_RESULT" "success"
-          require_result "secrets-scan" "$SECRETS_RESULT" "success"
+          if [[ "$SECRETS_RESULT" != "success" ]]; then
+            echo "::error::Secrets scan did not succeed"
+            exit 1
+          fi
 
           case "$FRONTEND_CHANGED" in
             true)
-              require_result "verify" "$VERIFY_RESULT" "success"
-              require_result "docker" "$DOCKER_RESULT" "success"
+              if [[ "$VERIFY_RESULT" != "success" ]]; then
+                echo "::error::Frontend verification returned $VERIFY_RESULT"
+                exit 1
+              fi
+
+              if [[ "$DOCKER_RESULT" != "success" ]]; then
+                echo "::error::Docker returned $DOCKER_RESULT"
+                exit 1
+              fi
               ;;
             false)
-              require_result "verify" "$VERIFY_RESULT" "skipped"
-              require_result "docker" "$DOCKER_RESULT" "skipped"
+              if [[ "$VERIFY_RESULT" != "skipped" || "$DOCKER_RESULT" != "skipped" ]]; then
+                echo "::error::Expected frontend jobs to be skipped"
+                exit 1
+              fi
               ;;
             *)
-              echo "::error::Missing or invalid frontend change detection output"
+              echo "::error::Invalid frontend change detection output"
               exit 1
               ;;
           esac
+
+          echo "Frontend CI gate passed"
