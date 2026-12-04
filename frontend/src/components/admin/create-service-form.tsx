@@ -3,11 +3,7 @@
 import Link from "next/link";
 import { useId, useState, type FormEvent } from "react";
 
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -148,18 +144,14 @@ export function CreateServiceForm() {
           <Alert role="status">
             <AlertTitle>{created.name}</AlertTitle>
             <AlertDescription>
-              Price: {Number(created.price).toFixed(2)}.
-              Duration: {created.duration_minutes} minutes.
+              Price: {Number(created.price).toFixed(2)}. Duration:{" "}
+              {created.duration_minutes} minutes.
             </AlertDescription>
           </Alert>
 
           <div className="space-y-2">
-            <p className="text-sm text-muted-foreground">
-              Service reference
-            </p>
-            <p className="break-all text-sm font-medium">
-              {created.id}
-            </p>
+            <p className="text-sm text-muted-foreground">Service reference</p>
+            <p className="break-all text-sm font-medium">{created.id}</p>
           </div>
 
           <div className="flex flex-wrap gap-5">
@@ -240,9 +232,7 @@ export function CreateServiceForm() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor={`${id}-duration`}>
-                  Duration — minutes
-                </Label>
+                <Label htmlFor={`${id}-duration`}>Duration — minutes</Label>
                 <Input
                   id={`${id}-duration`}
                   name="duration_minutes"

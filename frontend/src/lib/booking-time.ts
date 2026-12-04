@@ -17,9 +17,7 @@ export function preferredTimeToUtc(value: string): string {
     `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 
   if (normalizedLocal !== value) {
-    throw new Error(
-      "This local time does not exist. Choose another time.",
-    );
+    throw new Error("This local time does not exist. Choose another time.");
   }
 
   if (date.getTime() <= Date.now()) {

@@ -36,17 +36,15 @@ async function DashboardContent() {
       <main className="mx-auto w-full max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-12">
         <header className="flex flex-col gap-6 rounded-2xl border bg-muted/30 p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 space-y-3">
-            <p className="text-sm font-medium text-primary">
-              Your workspace
-            </p>
+            <p className="text-sm font-medium text-primary">Your workspace</p>
 
             <h1 className="break-words text-3xl font-semibold tracking-tight sm:text-4xl">
               Welcome, {user.full_name}
             </h1>
 
             <p className="max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
-              Find the service you need, choose your preferred time, and
-              manage your bookings—all in one place.
+              Find the service you need, choose your preferred time, and manage
+              your bookings—all in one place.
             </p>
           </div>
 
@@ -114,11 +112,7 @@ async function DashboardContent() {
               </CardHeader>
 
               <CardContent className="mt-auto pt-2">
-                <Button
-                  asChild
-                  variant="outline"
-                  className="w-full sm:w-auto"
-                >
+                <Button asChild variant="outline" className="w-full sm:w-auto">
                   <Link href="/bookings">View my bookings</Link>
                 </Button>
               </CardContent>
@@ -143,9 +137,7 @@ async function DashboardContent() {
             <CardContent>
               <dl className="grid gap-6 border-t pt-5 sm:grid-cols-2 lg:grid-cols-3">
                 <div className="min-w-0">
-                  <dt className="text-sm text-muted-foreground">
-                    Full name
-                  </dt>
+                  <dt className="text-sm text-muted-foreground">Full name</dt>
                   <dd className="mt-1 break-words font-medium">
                     {user.full_name}
                   </dd>
@@ -155,9 +147,7 @@ async function DashboardContent() {
                   <dt className="text-sm text-muted-foreground">
                     Email address
                   </dt>
-                  <dd className="mt-1 break-words font-medium">
-                    {user.email}
-                  </dd>
+                  <dd className="mt-1 break-words font-medium">{user.email}</dd>
                 </div>
 
                 <div>
@@ -190,10 +180,7 @@ function DashboardLoading() {
         Loading your dashboard...
       </p>
 
-      <div
-        aria-hidden="true"
-        className="space-y-8 motion-safe:animate-pulse"
-      >
+      <div aria-hidden="true" className="space-y-8 motion-safe:animate-pulse">
         <div className="space-y-4 rounded-2xl border bg-muted/30 p-6 sm:p-8">
           <div className="h-4 w-28 rounded bg-muted" />
           <div className="h-10 w-3/4 max-w-md rounded bg-muted" />
@@ -202,10 +189,7 @@ function DashboardLoading() {
 
         <div className="grid gap-5 md:grid-cols-2">
           {[0, 1].map((item) => (
-            <div
-              key={item}
-              className="space-y-4 rounded-xl border p-6"
-            >
+            <div key={item} className="space-y-4 rounded-xl border p-6">
               <div className="h-5 w-20 rounded-full bg-muted" />
               <div className="h-6 w-2/3 rounded bg-muted" />
               <div className="h-4 w-full rounded bg-muted" />

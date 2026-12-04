@@ -9,10 +9,8 @@ import {
   SESSION_COOKIE,
 } from "@/lib/server/auth";
 
-
-
 export async function GET() {
-    await connection();
+  await connection();
   return handleAuthRequest(async () => {
     const cookieStore = await cookies();
     const token = cookieStore.get(SESSION_COOKIE)?.value;

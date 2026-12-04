@@ -5,11 +5,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { AppHeader } from "@/components/app-header";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Card,
   CardContent,
@@ -18,10 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ApiError } from "@/lib/server/auth";
-import {
-  getService,
-  type Service,
-} from "@/lib/server/services";
+import { getService, type Service } from "@/lib/server/services";
 
 export const metadata: Metadata = {
   title: "Service details | ServiceDesk",
@@ -112,9 +105,7 @@ async function ServiceDetailsContent({ params }: ServicePageProps) {
 
             <dl className="grid gap-6 rounded-lg border bg-muted/30 p-5 sm:grid-cols-3">
               <div>
-                <dt className="text-sm text-muted-foreground">
-                  Price
-                </dt>
+                <dt className="text-sm text-muted-foreground">Price</dt>
                 <dd className="mt-1 text-xl font-semibold">
                   {Number(service.price).toFixed(2)}
                 </dd>
@@ -130,9 +121,7 @@ async function ServiceDetailsContent({ params }: ServicePageProps) {
               </div>
 
               <div>
-                <dt className="text-sm text-muted-foreground">
-                  Availability
-                </dt>
+                <dt className="text-sm text-muted-foreground">Availability</dt>
                 <dd className="mt-1 font-semibold">
                   {service.is_active
                     ? "Accepting requests"
@@ -142,24 +131,22 @@ async function ServiceDetailsContent({ params }: ServicePageProps) {
             </dl>
 
             <Alert>
-              <AlertTitle>
-                Bookings are preferred-time requests
-              </AlertTitle>
-             
+              <AlertTitle>Bookings are preferred-time requests</AlertTitle>
+
               <AlertDescription>
                 Your requested date and time must be confirmed by an
-                administrator. Submitting a request does not guarantee
-                a reserved time slot.
+                administrator. Submitting a request does not guarantee a
+                reserved time slot.
               </AlertDescription>
             </Alert>
-             {service.is_active && (
-  <Link
-    href={`/services/${encodeURIComponent(service.id)}/book`}
-    className="inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
-  >
-    Request a booking
-  </Link>
-)}
+            {service.is_active && (
+              <Link
+                href={`/services/${encodeURIComponent(service.id)}/book`}
+                className="inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
+              >
+                Request a booking
+              </Link>
+            )}
           </CardContent>
         </Card>
       </main>

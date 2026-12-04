@@ -29,7 +29,7 @@ export function AuthForm({ mode }: AuthFormProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [registered, setRegistered] = useState(false);
-const router = useRouter();
+  const router = useRouter();
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -77,8 +77,8 @@ const router = useRouter();
         setRegistered(true);
       } else {
         // Full navigation discards stale client-side authenticated UI.
-      router.replace("/dashboard");
-router.refresh();
+        router.replace("/dashboard");
+        router.refresh();
       }
     } catch (cause) {
       setError(
@@ -178,9 +178,7 @@ router.refresh();
 
               {isRegister && (
                 <div className="space-y-2">
-                  <Label htmlFor={`${id}-confirmation`}>
-                    Confirm password
-                  </Label>
+                  <Label htmlFor={`${id}-confirmation`}>Confirm password</Label>
                   <Input
                     id={`${id}-confirmation`}
                     name="confirmation"

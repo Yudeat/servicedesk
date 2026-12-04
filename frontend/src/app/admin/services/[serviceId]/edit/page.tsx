@@ -6,16 +6,9 @@ import { Suspense } from "react";
 
 import { AppHeader } from "@/components/app-header";
 import { EditServiceForm } from "@/components/admin/edit-service-form";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ApiError } from "@/lib/server/auth";
-import {
-  getService,
-  type Service,
-} from "@/lib/server/services";
+import { getService, type Service } from "@/lib/server/services";
 import { requireAdmin } from "@/lib/server/session";
 
 export const metadata: Metadata = {

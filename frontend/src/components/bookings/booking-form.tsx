@@ -3,11 +3,7 @@
 import Link from "next/link";
 import { useId, useState, type FormEvent } from "react";
 
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -92,9 +88,7 @@ export function BookingForm({ service }: BookingFormProps) {
     let scheduledAt: string;
 
     try {
-      scheduledAt = preferredTimeToUtc(
-        String(data.get("scheduled_at") ?? ""),
-      );
+      scheduledAt = preferredTimeToUtc(String(data.get("scheduled_at") ?? ""));
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Invalid booking time.",
@@ -136,9 +130,7 @@ export function BookingForm({ service }: BookingFormProps) {
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2 className="text-xl font-semibold">
-              Booking request submitted
-            </h2>
+            <h2 className="text-xl font-semibold">Booking request submitted</h2>
           </CardTitle>
           <CardDescription>
             Your request is pending administrator confirmation.
@@ -174,18 +166,14 @@ export function BookingForm({ service }: BookingFormProps) {
             </div>
 
             <div>
-              <dt className="text-sm text-muted-foreground">
-                Booked price
-              </dt>
+              <dt className="text-sm text-muted-foreground">Booked price</dt>
               <dd className="mt-1 font-medium">
                 {Number(booking.total_price).toFixed(2)}
               </dd>
             </div>
 
             <div>
-              <dt className="text-sm text-muted-foreground">
-                Booked duration
-              </dt>
+              <dt className="text-sm text-muted-foreground">Booked duration</dt>
               <dd className="mt-1 font-medium">
                 {booking.duration_minutes} minutes
               </dd>
@@ -200,12 +188,12 @@ export function BookingForm({ service }: BookingFormProps) {
               </dd>
             </div>
           </dl>
-<Link
-  href="/bookings"
-  className="mr-5 inline-block text-sm font-medium underline underline-offset-4"
->
-  View my bookings
-</Link>
+          <Link
+            href="/bookings"
+            className="mr-5 inline-block text-sm font-medium underline underline-offset-4"
+          >
+            View my bookings
+          </Link>
           <Link
             href="/services"
             className="inline-block text-sm font-medium underline underline-offset-4"
@@ -257,9 +245,7 @@ export function BookingForm({ service }: BookingFormProps) {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor={`${id}-notes`}>
-                Booking details — optional
-              </Label>
+              <Label htmlFor={`${id}-notes`}>Booking details — optional</Label>
               <Textarea
                 id={`${id}-notes`}
                 name="notes"
@@ -272,17 +258,17 @@ export function BookingForm({ service }: BookingFormProps) {
                 id={`${id}-notes-help`}
                 className="text-sm text-muted-foreground"
               >
-                Maximum 2,000 characters. Do not include passwords or
-                sensitive account information.
+                Maximum 2,000 characters. Do not include passwords or sensitive
+                account information.
               </p>
             </div>
 
             <Alert>
               <AlertTitle>Service summary</AlertTitle>
               <AlertDescription>
-                Current price: {Number(service.price).toFixed(2)}.
-                Estimated duration: {service.duration_minutes} minutes.
-                The booking records the service values at submission time.
+                Current price: {Number(service.price).toFixed(2)}. Estimated
+                duration: {service.duration_minutes} minutes. The booking
+                records the service values at submission time.
               </AlertDescription>
             </Alert>
 

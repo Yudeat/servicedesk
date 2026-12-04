@@ -4,11 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -43,10 +39,7 @@ type EditServiceFormProps = {
   service: EditableService;
 };
 
-function readSavedService(
-  value: unknown,
-  expectedId: string,
-): EditableService {
+function readSavedService(value: unknown, expectedId: string): EditableService {
   if (
     typeof value !== "object" ||
     value === null ||
@@ -90,8 +83,7 @@ export function EditServiceForm({ service }: EditServiceFormProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [confirmation, setConfirmation] =
-    useState<ServiceChanges | null>(null);
+  const [confirmation, setConfirmation] = useState<ServiceChanges | null>(null);
   const [saved, setSaved] = useState<EditableService | null>(null);
 
   async function saveChanges(changes: ServiceChanges) {
@@ -130,8 +122,7 @@ export function EditServiceForm({ service }: EditServiceFormProps) {
     const name = String(data.get("name") ?? "").trim();
     const description = String(data.get("description") ?? "").trim();
     const price = String(data.get("price") ?? "").trim();
-    const rawDuration =
-      String(data.get("duration_minutes") ?? "").trim();
+    const rawDuration = String(data.get("duration_minutes") ?? "").trim();
     const duration = Number(rawDuration);
     const isActive = data.get("is_active") === "on";
 
@@ -229,9 +220,7 @@ export function EditServiceForm({ service }: EditServiceFormProps) {
               </dd>
             </div>
             <div>
-              <dt className="text-sm text-muted-foreground">
-                Duration
-              </dt>
+              <dt className="text-sm text-muted-foreground">Duration</dt>
               <dd className="mt-1 font-medium">
                 {saved.duration_minutes} minutes
               </dd>
@@ -316,9 +305,7 @@ export function EditServiceForm({ service }: EditServiceFormProps) {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor={`${id}-duration`}>
-                  Duration — minutes
-                </Label>
+                <Label htmlFor={`${id}-duration`}>Duration — minutes</Label>
                 <Input
                   id={`${id}-duration`}
                   name="duration_minutes"
@@ -370,9 +357,9 @@ export function EditServiceForm({ service }: EditServiceFormProps) {
             <div className="space-y-2">
               <h2 className="font-semibold">Deactivate this service?</h2>
               <p className="text-sm text-muted-foreground">
-                Customers will no longer see it in the available catalog
-                or create new bookings for it. Existing bookings remain
-                unchanged. Any other changes in this form will also be saved.
+                Customers will no longer see it in the available catalog or
+                create new bookings for it. Existing bookings remain unchanged.
+                Any other changes in this form will also be saved.
               </p>
             </div>
 

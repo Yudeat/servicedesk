@@ -26,9 +26,7 @@ export function LogoutButton() {
       router.replace("/login");
       router.refresh();
     } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Unable to sign out.",
-      );
+      setError(cause instanceof Error ? cause.message : "Unable to sign out.");
       setPending(false);
     }
   }

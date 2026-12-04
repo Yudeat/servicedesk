@@ -3,11 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { isBooking } from "@/lib/booking-types";
 import { postJson } from "@/lib/client-api";
@@ -16,9 +12,7 @@ type CancelBookingButtonProps = {
   bookingId: string;
 };
 
-export function CancelBookingButton({
-  bookingId,
-}: CancelBookingButtonProps) {
+export function CancelBookingButton({ bookingId }: CancelBookingButtonProps) {
   const router = useRouter();
 
   const [confirming, setConfirming] = useState(false);
@@ -82,9 +76,7 @@ export function CancelBookingButton({
           aria-label="Confirm booking cancellation"
           className="space-y-3 rounded-lg border p-4"
         >
-          <p className="text-sm font-medium">
-            Cancel this booking?
-          </p>
+          <p className="text-sm font-medium">Cancel this booking?</p>
           <p className="text-sm text-muted-foreground">
             This action cannot be undone.
           </p>

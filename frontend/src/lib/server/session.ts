@@ -3,11 +3,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import {
-  ApiError,
-  backendJson,
-  SESSION_COOKIE,
-} from "@/lib/server/auth";
+import { ApiError, backendJson, SESSION_COOKIE } from "@/lib/server/auth";
 
 export type SessionUser = {
   id: string;

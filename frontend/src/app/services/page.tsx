@@ -4,11 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { AppHeader } from "@/components/app-header";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -20,10 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/server/auth";
-import {
-  getServices,
-  type ServiceList,
-} from "@/lib/server/services";
+import { getServices, type ServiceList } from "@/lib/server/services";
 
 export const metadata: Metadata = {
   title: "Services | ServiceDesk",
@@ -142,15 +135,13 @@ async function ServicesContent({ searchParams }: ServicesPageProps) {
 
       <main className="mx-auto w-full max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-12">
         <header className="space-y-3 rounded-2xl border bg-muted/30 p-6 sm:p-8">
-          <p className="text-sm font-medium text-primary">
-            Service catalog
-          </p>
+          <p className="text-sm font-medium text-primary">Service catalog</p>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
             Find the right service
           </h1>
           <p className="max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-            Explore available services, compare prices and estimated
-            durations, and choose what works for you.
+            Explore available services, compare prices and estimated durations,
+            and choose what works for you.
           </p>
         </header>
 
@@ -287,9 +278,7 @@ async function ServicesContent({ searchParams }: ServicesPageProps) {
 
                   {(hasFilters || page > 1) && (
                     <Button asChild variant="outline">
-                      <Link
-                        href={page > 1 ? pageHref(1) : "/services"}
-                      >
+                      <Link href={page > 1 ? pageHref(1) : "/services"}>
                         {page > 1 ? "Go to first page" : "Clear filters"}
                       </Link>
                     </Button>
@@ -299,8 +288,7 @@ async function ServicesContent({ searchParams }: ServicesPageProps) {
             ) : (
               <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
                 {result.items.map((service) => {
-                  const detailsHref =
-                    `/services/${encodeURIComponent(service.id)}`;
+                  const detailsHref = `/services/${encodeURIComponent(service.id)}`;
 
                   return (
                     <Card
@@ -347,9 +335,7 @@ async function ServicesContent({ searchParams }: ServicesPageProps) {
                         <Button asChild variant="outline" className="w-full">
                           <Link href={detailsHref}>
                             View details
-                            <span className="sr-only">
-                              {" "}for {service.name}
-                            </span>
+                            <span className="sr-only"> for {service.name}</span>
                           </Link>
                         </Button>
                       </CardContent>
@@ -413,10 +399,7 @@ function ServicesLoading() {
         Loading services...
       </p>
 
-      <div
-        aria-hidden="true"
-        className="space-y-8 motion-safe:animate-pulse"
-      >
+      <div aria-hidden="true" className="space-y-8 motion-safe:animate-pulse">
         <div className="space-y-4 rounded-2xl border bg-muted/30 p-6 sm:p-8">
           <div className="h-4 w-28 rounded bg-muted" />
           <div className="h-10 w-3/4 max-w-md rounded bg-muted" />

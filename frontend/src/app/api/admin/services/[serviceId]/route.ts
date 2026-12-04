@@ -15,10 +15,7 @@ type RouteContext = {
   params: Promise<{ serviceId: string }>;
 };
 
-export async function PATCH(
-  request: Request,
-  { params }: RouteContext,
-) {
+export async function PATCH(request: Request, { params }: RouteContext) {
   return handleAuthRequest(async () => {
     requireSafeMutation(request);
 

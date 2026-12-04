@@ -63,8 +63,7 @@ export default function Home() {
             </p>
             <h1 className="max-w-2xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl lg:text-6xl">
               The service you need.
-              <br />
-              A simpler way to book.
+              <br />A simpler way to book.
             </h1>
             <p className="max-w-xl text-lg leading-8 text-muted-foreground">
               Find a service, request your preferred time, and manage your

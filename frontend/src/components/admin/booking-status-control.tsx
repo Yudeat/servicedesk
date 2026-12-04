@@ -3,11 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -130,9 +126,7 @@ export function BookingStatusControl({
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-full space-y-2 sm:w-64">
-          <Label htmlFor={`${id}-next-status`}>
-            Next status
-          </Label>
+          <Label htmlFor={`${id}-next-status`}>Next status</Label>
 
           <select
             id={`${id}-next-status`}

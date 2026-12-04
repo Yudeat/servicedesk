@@ -44,7 +44,6 @@ export function isService(value: unknown): value is Service {
 export async function getServices(
   query: URLSearchParams,
 ): Promise<ServiceList> {
-    
   // Customer-facing catalog always requests active services,
   // including when an admin visits it.
   const params = new URLSearchParams(query);
@@ -80,9 +79,7 @@ export async function getServices(
   };
 }
 
-export async function getService(
-  serviceId: string,
-): Promise<Service | null> {
+export async function getService(serviceId: string): Promise<Service | null> {
   const uuidPattern =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

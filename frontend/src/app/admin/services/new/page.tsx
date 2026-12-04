@@ -5,11 +5,7 @@ import { Suspense } from "react";
 
 import { AppHeader } from "@/components/app-header";
 import { CreateServiceForm } from "@/components/admin/create-service-form";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ApiError } from "@/lib/server/auth";
 import { requireAdmin } from "@/lib/server/session";
 

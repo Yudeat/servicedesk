@@ -5,11 +5,7 @@ import { Suspense } from "react";
 
 import { AppHeader } from "@/components/app-header";
 import { CancelBookingButton } from "@/components/bookings/cancel-booking-button";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -66,11 +62,7 @@ async function BookingsContent({ searchParams }: BookingsPageProps) {
       );
     }
 
-    if (
-      !Number.isSafeInteger(page) ||
-      page < 1 ||
-      page > 100_000
-    ) {
+    if (!Number.isSafeInteger(page) || page < 1 || page > 100_000) {
       throw new ApiError(422, "Invalid page number.");
     }
 
@@ -122,9 +114,7 @@ async function BookingsContent({ searchParams }: BookingsPageProps) {
 
       <main className="mx-auto w-full max-w-5xl space-y-8 px-4 py-10 sm:px-6">
         <header className="space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight">
-            My bookings
-          </h1>
+          <h1 className="text-3xl font-semibold tracking-tight">My bookings</h1>
           <p className="text-muted-foreground">
             Review your requests, preferred times, and current statuses.
           </p>
@@ -272,9 +262,7 @@ async function BookingsContent({ searchParams }: BookingsPageProps) {
                       </dl>
 
                       <div className="space-y-2">
-                        <h2 className="text-sm font-medium">
-                          Booking details
-                        </h2>
+                        <h2 className="text-sm font-medium">Booking details</h2>
                         <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
                           {booking.notes || "No additional details provided."}
                         </p>
@@ -293,9 +281,9 @@ async function BookingsContent({ searchParams }: BookingsPageProps) {
                         </Link>
 
                         <p className="text-xs text-muted-foreground">
-                          Booked price and duration remain unchanged if
-                          the service is edited. Current service details
-                          may be unavailable if it has been deactivated.
+                          Booked price and duration remain unchanged if the
+                          service is edited. Current service details may be
+                          unavailable if it has been deactivated.
                         </p>
                       </div>
 

@@ -101,8 +101,7 @@ export async function backendJson(
       throw error;
     }
 
-    const timedOut =
-      error instanceof Error && error.name === "TimeoutError";
+    const timedOut = error instanceof Error && error.name === "TimeoutError";
 
     throw new ApiError(
       timedOut ? 504 : 502,
@@ -134,10 +133,7 @@ export async function backendJson(
   return data;
 }
 
-export function jsonResponse(
-  body: unknown,
-  status = 200,
-): NextResponse {
+export function jsonResponse(body: unknown, status = 200): NextResponse {
   return NextResponse.json(body, {
     status,
     headers: { "Cache-Control": "no-store" },

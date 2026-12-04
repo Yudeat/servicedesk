@@ -1,10 +1,7 @@
 import "server-only";
 
 import { ApiError } from "@/lib/server/auth";
-import {
-  isService,
-  type ServiceList,
-} from "@/lib/server/services";
+import { isService, type ServiceList } from "@/lib/server/services";
 import { authenticatedBackendJson } from "@/lib/server/session";
 
 export async function getAdminServices(

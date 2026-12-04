@@ -4,11 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { AppHeader } from "@/components/app-header";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -64,10 +60,7 @@ function first(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
 }
 
-function dateBoundary(
-  value: string,
-  exclusiveEnd = false,
-): string {
+function dateBoundary(value: string, exclusiveEnd = false): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     throw new ApiError(422, "Enter a valid calendar date.");
   }
@@ -88,9 +81,7 @@ function dateBoundary(
   return date.toISOString();
 }
 
-async function AdminBookingsContent({
-  searchParams,
-}: AdminBookingsPageProps) {
+async function AdminBookingsContent({ searchParams }: AdminBookingsPageProps) {
   await connection();
 
   const params = await searchParams;
@@ -106,11 +97,7 @@ async function AdminBookingsContent({
   try {
     await requireAdmin();
 
-    if (
-      !Number.isSafeInteger(page) ||
-      page < 1 ||
-      page > 100_000
-    ) {
+    if (!Number.isSafeInteger(page) || page < 1 || page > 100_000) {
       throw new ApiError(422, "Invalid page number.");
     }
 
@@ -118,25 +105,15 @@ async function AdminBookingsContent({
       throw new ApiError(422, "Invalid booking status.");
     }
 
-    if (
-      !Object.prototype.hasOwnProperty.call(
-        SORT_OPTIONS,
-        selectedSort,
-      )
-    ) {
+    if (!Object.prototype.hasOwnProperty.call(SORT_OPTIONS, selectedSort)) {
       throw new ApiError(422, "Invalid sorting option.");
     }
 
-    const sorting =
-      SORT_OPTIONS[selectedSort as keyof typeof SORT_OPTIONS];
+    const sorting = SORT_OPTIONS[selectedSort as keyof typeof SORT_OPTIONS];
 
-    const scheduledFrom = dateFrom
-      ? dateBoundary(dateFrom)
-      : null;
+    const scheduledFrom = dateFrom ? dateBoundary(dateFrom) : null;
 
-    const scheduledTo = dateTo
-      ? dateBoundary(dateTo, true)
-      : null;
+    const scheduledTo = dateTo ? dateBoundary(dateTo, true) : null;
 
     if (
       scheduledFrom &&
@@ -227,8 +204,8 @@ async function AdminBookingsContent({
           <CardHeader>
             <CardTitle>Filter bookings</CardTitle>
             <CardDescription>
-              Date filters apply to preferred booking time, not submission
-              time. Both selected calendar dates are included.
+              Date filters apply to preferred booking time, not submission time.
+              Both selected calendar dates are included.
             </CardDescription>
           </CardHeader>
 
@@ -446,12 +423,12 @@ async function AdminBookingsContent({
                         </div>
                       </details>
                       <div className="border-t pt-4">
-  <BookingStatusControl
-    key={`${booking.id}:${booking.status}`}
-    bookingId={booking.id}
-    currentStatus={booking.status}
-  />
-</div>
+                        <BookingStatusControl
+                          key={`${booking.id}:${booking.status}`}
+                          bookingId={booking.id}
+                          currentStatus={booking.status}
+                        />
+                      </div>
                     </CardContent>
                   </Card>
                 ))}
@@ -496,9 +473,7 @@ async function AdminBookingsContent({
   );
 }
 
-export default function AdminBookingsPage(
-  props: AdminBookingsPageProps,
-) {
+export default function AdminBookingsPage(props: AdminBookingsPageProps) {
   return (
     <Suspense
       fallback={

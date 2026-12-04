@@ -36,10 +36,7 @@ export function isBookingStatus(value: unknown): value is BookingStatus {
 }
 
 function isDateString(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    Number.isFinite(Date.parse(value))
-  );
+  return typeof value === "string" && Number.isFinite(Date.parse(value));
 }
 
 export function isBooking(value: unknown): value is Booking {

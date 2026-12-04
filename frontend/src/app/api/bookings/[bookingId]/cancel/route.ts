@@ -14,10 +14,7 @@ type RouteContext = {
   params: Promise<{ bookingId: string }>;
 };
 
-export async function POST(
-  request: Request,
-  { params }: RouteContext,
-) {
+export async function POST(request: Request, { params }: RouteContext) {
   return handleAuthRequest(async () => {
     requireSafeMutation(request);
 

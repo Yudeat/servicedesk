@@ -6,16 +6,9 @@ import { Suspense } from "react";
 
 import { AppHeader } from "@/components/app-header";
 import { BookingForm } from "@/components/bookings/booking-form";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ApiError } from "@/lib/server/auth";
-import {
-  getService,
-  type Service,
-} from "@/lib/server/services";
+import { getService, type Service } from "@/lib/server/services";
 import { requireUser } from "@/lib/server/session";
 
 export const metadata: Metadata = {
@@ -93,8 +86,8 @@ async function BookingPageContent({ params }: BookingPageProps) {
           <Alert>
             <AlertTitle>Customer account required</AlertTitle>
             <AlertDescription>
-              Administrators manage bookings but cannot create customer
-              bookings through this page.
+              Administrators manage bookings but cannot create customer bookings
+              through this page.
             </AlertDescription>
           </Alert>
         </main>

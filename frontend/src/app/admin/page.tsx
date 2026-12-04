@@ -4,11 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { AppHeader } from "@/components/app-header";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -18,10 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ApiError } from "@/lib/server/auth";
-import {
-  requireAdmin,
-  type SessionUser,
-} from "@/lib/server/session";
+import { requireAdmin, type SessionUser } from "@/lib/server/session";
 
 export const metadata: Metadata = {
   title: "Admin dashboard | ServiceDesk",
@@ -115,17 +108,15 @@ async function AdminDashboardContent() {
       <main className="mx-auto w-full max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-12">
         <header className="flex flex-col gap-6 rounded-2xl border bg-muted/30 p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 space-y-3">
-            <p className="text-sm font-medium text-primary">
-              Administration
-            </p>
+            <p className="text-sm font-medium text-primary">Administration</p>
 
             <h1 className="break-words text-3xl font-semibold tracking-tight sm:text-4xl">
               Welcome, {user.full_name}
             </h1>
 
             <p className="max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
-              Keep your service catalog up to date and move customer
-              bookings from request to completion.
+              Keep your service catalog up to date and move customer bookings
+              from request to completion.
             </p>
           </div>
 
@@ -134,10 +125,7 @@ async function AdminDashboardContent() {
           </Button>
         </header>
 
-        <section
-          aria-labelledby="management-heading"
-          className="space-y-4"
-        >
+        <section aria-labelledby="management-heading" className="space-y-4">
           <div className="space-y-1">
             <h2
               id="management-heading"
@@ -160,9 +148,7 @@ async function AdminDashboardContent() {
                   </span>
 
                   <CardTitle>
-                    <h3 className="text-lg font-semibold">
-                      {item.title}
-                    </h3>
+                    <h3 className="text-lg font-semibold">{item.title}</h3>
                   </CardTitle>
 
                   <CardDescription className="leading-6">
@@ -204,9 +190,7 @@ async function AdminDashboardContent() {
             <CardContent>
               <dl className="grid gap-6 border-t pt-5 sm:grid-cols-2 lg:grid-cols-3">
                 <div className="min-w-0">
-                  <dt className="text-sm text-muted-foreground">
-                    Full name
-                  </dt>
+                  <dt className="text-sm text-muted-foreground">Full name</dt>
                   <dd className="mt-1 break-words font-medium">
                     {user.full_name}
                   </dd>
@@ -216,9 +200,7 @@ async function AdminDashboardContent() {
                   <dt className="text-sm text-muted-foreground">
                     Email address
                   </dt>
-                  <dd className="mt-1 break-words font-medium">
-                    {user.email}
-                  </dd>
+                  <dd className="mt-1 break-words font-medium">{user.email}</dd>
                 </div>
 
                 <div>
@@ -251,10 +233,7 @@ function AdminDashboardLoading() {
         Loading admin dashboard...
       </p>
 
-      <div
-        aria-hidden="true"
-        className="space-y-8 motion-safe:animate-pulse"
-      >
+      <div aria-hidden="true" className="space-y-8 motion-safe:animate-pulse">
         <div className="space-y-4 rounded-2xl border bg-muted/30 p-6 sm:p-8">
           <div className="h-4 w-28 rounded bg-muted" />
           <div className="h-10 w-3/4 max-w-md rounded bg-muted" />
@@ -268,10 +247,7 @@ function AdminDashboardLoading() {
 
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2].map((item) => (
-            <div
-              key={item}
-              className="space-y-4 rounded-xl border p-6"
-            >
+            <div key={item} className="space-y-4 rounded-xl border p-6">
               <div className="h-5 w-24 rounded-full bg-muted" />
               <div className="h-6 w-3/4 rounded bg-muted" />
               <div className="h-4 w-full rounded bg-muted" />

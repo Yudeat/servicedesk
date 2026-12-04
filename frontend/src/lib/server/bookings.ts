@@ -1,9 +1,6 @@
 import "server-only";
 
-import {
-  isBooking,
-  type BookingList,
-} from "@/lib/booking-types";
+import { isBooking, type BookingList } from "@/lib/booking-types";
 import { ApiError } from "@/lib/server/auth";
 import { authenticatedBackendJson } from "@/lib/server/session";
 

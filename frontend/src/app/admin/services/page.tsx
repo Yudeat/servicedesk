@@ -4,11 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { AppHeader } from "@/components/app-header";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -63,9 +59,7 @@ function first(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
 }
 
-async function AdminServicesContent({
-  searchParams,
-}: AdminServicesPageProps) {
+async function AdminServicesContent({ searchParams }: AdminServicesPageProps) {
   await connection();
 
   const params = await searchParams;
@@ -80,11 +74,7 @@ async function AdminServicesContent({
   try {
     await requireAdmin();
 
-    if (
-      !Number.isSafeInteger(page) ||
-      page < 1 ||
-      page > 100_000
-    ) {
+    if (!Number.isSafeInteger(page) || page < 1 || page > 100_000) {
       throw new ApiError(422, "Invalid page number.");
     }
 
@@ -92,17 +82,11 @@ async function AdminServicesContent({
       throw new ApiError(422, "Invalid availability filter.");
     }
 
-    if (
-      !Object.prototype.hasOwnProperty.call(
-        SORT_OPTIONS,
-        selectedSort,
-      )
-    ) {
+    if (!Object.prototype.hasOwnProperty.call(SORT_OPTIONS, selectedSort)) {
       throw new ApiError(422, "Invalid sorting option.");
     }
 
-    const sorting =
-      SORT_OPTIONS[selectedSort as keyof typeof SORT_OPTIONS];
+    const sorting = SORT_OPTIONS[selectedSort as keyof typeof SORT_OPTIONS];
 
     const query = new URLSearchParams({
       limit: String(PAGE_SIZE),
@@ -116,10 +100,7 @@ async function AdminServicesContent({
     }
 
     if (availability !== "all") {
-      query.set(
-        "is_active",
-        availability === "active" ? "true" : "false",
-      );
+      query.set("is_active", availability === "active" ? "true" : "false");
     }
 
     result = await getAdminServices(query);
@@ -205,9 +186,7 @@ async function AdminServicesContent({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="admin-service-availability">
-                  Availability
-                </Label>
+                <Label htmlFor="admin-service-availability">Availability</Label>
                 <select
                   id="admin-service-availability"
                   name="availability"
@@ -322,12 +301,12 @@ async function AdminServicesContent({
                       <p className="break-all text-xs text-muted-foreground">
                         Reference: {service.id}
                       </p>
-<Link
-  href={`/admin/services/${encodeURIComponent(service.id)}/edit`}
-  className="mr-4 inline-flex rounded-md border px-4 py-2 text-sm font-medium hover:bg-accent"
->
-  Edit service
-</Link>
+                      <Link
+                        href={`/admin/services/${encodeURIComponent(service.id)}/edit`}
+                        className="mr-4 inline-flex rounded-md border px-4 py-2 text-sm font-medium hover:bg-accent"
+                      >
+                        Edit service
+                      </Link>
                       <Link
                         href={`/services/${encodeURIComponent(service.id)}`}
                         className="inline-block text-sm font-medium underline underline-offset-4"
@@ -378,9 +357,7 @@ async function AdminServicesContent({
   );
 }
 
-export default function AdminServicesPage(
-  props: AdminServicesPageProps,
-) {
+export default function AdminServicesPage(props: AdminServicesPageProps) {
   return (
     <Suspense
       fallback={
