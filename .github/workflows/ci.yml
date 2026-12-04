@@ -167,13 +167,14 @@ jobs:
           #   NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL }}
 
       - name: Scan image with Trivy
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@0.36.0
         with:
+          version: v0.77.0
           image-ref: frontend-scan:ci
           severity: CRITICAL,HIGH
           ignore-unfixed: true
-          exit-code: "0" # Report only; set to "1" to block on findings.
-
+          exit-code: "0"
+         
       - name: Log in to GitHub Container Registry
         if: github.event_name == 'push'
         uses: docker/login-action@v3
