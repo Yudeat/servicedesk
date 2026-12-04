@@ -1,0 +1,248 @@
+name: Frontend CI
+
+# Always trigger so required checks are reported.
+# The changes job determines whether frontend verification is needed.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Cancel superseded PR runs, but do not cancel active main runs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}-frontend
+
+jobs:
+  # Secrets scanning runs regardless of which files changed.
+  secrets-scan:
+    name: Scan for secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Configure this repository secret for organization-owned repos.
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+
+  changes:
+    name: Detect frontend changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Detect changed paths
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            frontend:
+              - "frontend/**"
+              - ".github/workflows/ci.yml"
+
+  verify:
+    name: Format, lint, typecheck, test, build
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Install prettier and prettier-plugin-tailwindcss as devDependencies,
+      # and enable the plugin in the frontend Prettier configuration.
+      - name: Check formatting
+        run: npx prettier --check .
+
+      - name: Lint with ESLint
+        run: npm run lint
+
+      - name: Typecheck with TypeScript
+        run: npx tsc --noEmit
+
+      # Remove --if-present if a test script must be required.
+      - name: Run tests
+        run: npm test --if-present
+
+      - name: Audit dependencies
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true # Report only; remove to make blocking.
+
+      - name: Cache Next.js build
+        uses: actions/cache@v4
+        with:
+          path: frontend/.next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}-${{ hashFiles('frontend/src/**', 'frontend/app/**', 'frontend/pages/**', 'frontend/components/**', 'frontend/next.config.*', 'frontend/tsconfig.json') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}-
+
+      - name: Build Next.js production bundle
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          # NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
+
+  docker:
+    name: Docker build${{ github.event_name == 'push' && ' & push' || '' }}
+    needs: [changes, verify, secrets-scan]
+    if: >-
+      needs.changes.outputs.frontend == 'true' &&
+      needs.verify.result == 'success' &&
+      needs.secrets-scan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Extract image tags and labels
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=sha,prefix=
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+
+      # Build once with final tags and labels, then load for scanning.
+      - name: Build image for scanning
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          file: frontend/Dockerfile
+          load: true
+          push: false
+          tags: |
+            frontend-scan:ci
+            ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          # build-args: |
+          #   NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL }}
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: frontend-scan:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0" # Report only; set to "1" to block on findings.
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Push the existing scanned image; do not rebuild.
+      - name: Push scanned Docker image
+        if: github.event_name == 'push'
+        env:
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$IMAGE_TAGS" ]]; then
+            echo "::error::No image tags were generated"
+            exit 1
+          fi
+
+          while IFS= read -r tag; do
+            [[ -z "$tag" ]] || docker push "$tag"
+          done <<< "$IMAGE_TAGS"
+
+  # Configure "Frontend CI gate" as the required branch-protection check.
+  ci-gate:
+    name: Frontend CI gate
+    needs: [changes, verify, secrets-scan, docker]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CHANGES_RESULT: ${{ needs.changes.result }}
+      FRONTEND_CHANGED: ${{ needs.changes.outputs.frontend }}
+      SECRETS_RESULT: ${{ needs.secrets-scan.result }}
+      VERIFY_RESULT: ${{ needs.verify.result }}
+      DOCKER_RESULT: ${{ needs.docker.result }}
+    steps:
+      - name: Validate required results
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          require_result() {
+            local job="\$1"
+            local actual="\$2"
+            local expected="\$3"
+
+            if [[ "$actual" != "$expected" ]]; then
+              echo "::error::$job returned '$actual'; expected '$expected'"
+              exit 1
+            fi
+          }
+
+          require_result "changes" "$CHANGES_RESULT" "success"
+          require_result "secrets-scan" "$SECRETS_RESULT" "success"
+
+          case "$FRONTEND_CHANGED" in
+            true)
+              require_result "verify" "$VERIFY_RESULT" "success"
+              require_result "docker" "$DOCKER_RESULT" "success"
+              ;;
+            false)
+              require_result "verify" "$VERIFY_RESULT" "skipped"
+              require_result "docker" "$DOCKER_RESULT" "skipped"
+              ;;
+            *)
+              echo "::error::Missing or invalid frontend change detection output"
+              exit 1
+              ;;
+          esac
