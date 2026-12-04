@@ -12,16 +12,15 @@ Customers browse services, submit booking requests, and track their progress. Ad
 |---|---|
 | Application | https://servicedesk-bay.vercel.app |
 | Backend API | https://servicedesk-kjrm.onrender.com |
-| API documentation (Swagger) | https://servicedesk-kjrm.onrender.com/docs |
+| API documentation | https://servicedesk-kjrm.onrender.com/docs |
 | Readiness check | https://servicedesk-kjrm.onrender.com/health/ready |
-| Demo video | https://youtu.be/b2GQPgpR_vU
+| Demo video | https://youtu.be/b2GQPgpR_vU |
+| Frontend CI | https://github.com/Yudeat/servicedesk/actions/workflows/ci.yml |
 | Architecture notes | [docs/architecture.md](docs/architecture.md) |
 
-**Reviewer access:** register a customer account in the app. Administrator credentials are supplied with the submission.
+**Reviewer access:** register a customer account in the application. Administrator credentials are supplied separately with the submission.
 
-<!-- TODO (optional): replace the line above with a demo credentials table if you seed an admin on the deployed database. -->
-
-> **Hosting note:** the backend runs on a Render free instance and sleeps after inactivity. The first request after a quiet period can take up to a minute. If it times out, open the readiness endpoint, wait for a successful response, then retry.
+> **Hosting note:** the backend runs on a Render free instance and may sleep after inactivity. The first request can be slow. If it times out, open the readiness endpoint, wait for a successful response, and retry.
 
 ## Table of Contents
 
@@ -34,34 +33,37 @@ Customers browse services, submit booking requests, and track their progress. Ad
 7. [Data Model](#data-model)
 8. [API Overview](#api-overview)
 9. [Run Locally](#run-locally)
-10. [Testing](#testing)
-11. [Deployment](#deployment)
-12. [Technical Decisions](#technical-decisions)
-13. [Scaling and Performance Notes](#scaling-and-performance-notes)
-14. [Known Limitations](#known-limitations)
-15. [Screenshots](#screenshots)
+10. [Testing and Code Quality](#testing-and-code-quality)
+11. [Continuous Integration](#continuous-integration)
+12. [Deployment](#deployment)
+13. [Technical Decisions](#technical-decisions)
+14. [Scaling and Performance Notes](#scaling-and-performance-notes)
+15. [Known Limitations](#known-limitations)
 16. [Reviewer Walkthrough](#reviewer-walkthrough)
 17. [Troubleshooting](#troubleshooting)
+18. [Submission](#submission)
 
 ## Features
 
 ### Customer
+
 - Registration, login, and logout.
 - Customer dashboard.
-- Service listing with search, filtering, and pagination.
-- Service detail page.
-- Booking creation with a preferred date/time and optional notes.
-- Personal booking history with status tracking.
+- Service catalog with search, filtering, and pagination.
+- Service detail pages.
+- Booking requests with a preferred date/time and optional notes.
+- Personal booking history and status tracking.
 - Cancellation of eligible bookings.
 
 ### Administrator
-- Role-protected admin dashboard.
-- Create, edit, activate, and deactivate services; manage price and availability.
-- View all bookings, filter by status and date, and open individual booking details.
+
+- Role-protected dashboard.
+- Create and edit services.
+- Activate and deactivate services.
+- Manage service pricing and duration.
+- View bookings and filter by status and date.
 - Update booking status through validated transitions.
 - List users.
-
-<!-- TODO: confirm every feature above is implemented. Delete any line that is not. -->
 
 ## Business Rules
 
@@ -73,103 +75,107 @@ PENDING ───────→ CONFIRMED ───────→ IN_PROGRESS 
    └──→ CANCELLED ←─┘
 ```
 
-| From | Allowed next status |
+| Current status | Allowed next status |
 |---|---|
 | `PENDING` | `CONFIRMED`, `CANCELLED` |
 | `CONFIRMED` | `IN_PROGRESS`, `CANCELLED` |
 | `IN_PROGRESS` | `COMPLETED` |
-| `COMPLETED` | none (terminal) |
-| `CANCELLED` | none (terminal) |
+| `COMPLETED` | None — terminal |
+| `CANCELLED` | None — terminal |
 
-- The transition map lives in one place in the service layer. Every status change goes through it, whether it comes from an admin or from a customer cancellation.
-- An invalid transition returns `409 Conflict` with a message naming the current and requested status.
-- Reopening a terminal booking is not supported. The assessment allows this only through an explicitly defined administrative process, and none is defined here (see [Known Limitations](#known-limitations)).
+The transition map is maintained in the service layer. Both administrator updates and customer cancellations must follow it.
 
-### Cancellation (assumption)
+Invalid transitions return `409 Conflict`. Completed and cancelled bookings cannot be reopened.
 
-The assessment says "eligible bookings" without defining eligibility. This project defines it as:
+### Customer cancellation
 
-- A customer can cancel only their own booking.
-- Only while it is `PENDING` or `CONFIRMED`.
-- Bookings that are `IN_PROGRESS`, `COMPLETED`, or already `CANCELLED` cannot be cancelled by the customer.
+A customer can cancel a booking only when:
 
-<!-- TODO: if you also enforce a minimum notice window (for example 24 hours before scheduled_at), add it here. -->
+- The booking belongs to that customer.
+- Its current status is `PENDING` or `CONFIRMED`.
+
+Cancellation is not permitted once a booking is `IN_PROGRESS`, `COMPLETED`, or already `CANCELLED`.
 
 ### Booking creation
 
 - Only active services can be booked.
 - `scheduled_at` must be in the future.
-- The service's price and duration are copied onto the booking at creation (`total_price`, `duration_minutes`). Later edits to the service do not change existing bookings.
+- The service price and duration are copied onto the booking as `total_price` and `duration_minutes`.
+- Later catalog changes do not alter those stored booking values.
 
-### Deactivation instead of deletion
+### Service deactivation
 
-Services referenced by bookings cannot be hard-deleted (`ON DELETE RESTRICT`). Admins deactivate a service instead (`is_active = false`). It disappears from the customer catalog while its booking history stays intact.
+Services referenced by bookings cannot be hard-deleted because of foreign key restrictions.
+
+Administrators deactivate services using `is_active = false`. Deactivated services disappear from the active customer catalog while their booking history remains available.
 
 ## Concurrency and Data Integrity
 
-Bookings are **preferred-time requests**, not guaranteed staff reservations. A service has no capacity limit, so two customers requesting the same time slot are both accepted. This is a deliberate scope decision and is stated here so it is not mistaken for an oversight. Everything else that can race is handled in the database or inside a transaction.
+Bookings are **preferred-time requests**, not guaranteed staff reservations.
 
-### 1. Duplicate registration
+The current model does not assign staff, enforce capacity, or reject overlapping requests. Two customers may request the same service at the same time.
 
-Two concurrent registrations with the same email would both pass an application-level "does this email exist?" check. The `UNIQUE` constraint on `users.email` is the real guard. The loser gets an `IntegrityError`, which is translated into `409 Conflict`, not a `500`.
+### Duplicate registration
 
-### 2. Two actors changing the same booking
+A database `UNIQUE` constraint on `users.email` prevents duplicate accounts even when registrations race.
 
-Example: an admin confirms a booking at the same moment the customer cancels it.
+A conflicting insert is translated into `409 Conflict` rather than an unhandled server error.
 
-Status changes run inside a single transaction that loads the booking with a row lock:
+### Competing booking updates
+
+Booking status changes use a transaction and a row lock:
 
 ```python
 booking = session.execute(
-    select(Booking).where(Booking.id == booking_id).with_for_update()
+    select(Booking)
+    .where(Booking.id == booking_id)
+    .with_for_update()
 ).scalar_one_or_none()
 
-assert_transition_allowed(booking.status, new_status)  # raises 409 if invalid
+assert_transition_allowed(booking.status, new_status)
 booking.status = new_status
 session.commit()
 ```
 
-- The second request blocks until the first commits.
-- It then re-reads the **new** status and validates against it, so the booking cannot end up in an impossible state such as `CANCELLED → CONFIRMED`.
-- The validation and the write happen under the same lock, so there is no check-then-act gap.
+The booking lookup must also handle missing records and enforce ownership or administrator access.
 
-### 3. Unauthorized modification
+The lock serializes competing updates. Transition validation and the status write happen within the same transaction.
 
-Customer booking queries filter by `customer_id == current_user.id` in the query itself. A customer requesting someone else's booking gets `404 Not Found`, not `403`, so booking IDs cannot be probed. Admin endpoints are protected by a role dependency that runs before the handler.
+### Ownership enforcement
 
-### 4. Price changes during booking
+Customer booking queries include the authenticated customer's ID.
 
-A booking reads the service row and writes its snapshot in one transaction. An admin changing the price mid-request cannot produce a booking with a mixed or stale price. A service deactivated between page load and submission is rejected at creation time.
+A customer requesting another customer's booking receives `404 Not Found`. Administrator endpoints use separate role checks.
 
-### 5. Database-level guarantees
+### Booking snapshots
+
+Each booking stores the price and duration read at creation time. Subsequent service edits do not update the booking snapshot.
+
+A transaction alone does not guarantee that the service remains unchanged throughout booking creation. Stronger coordination with simultaneous service edits or deactivation requires explicit locking or another concurrency-control mechanism.
+
+### Database guarantees
 
 | Guarantee | Mechanism |
 |---|---|
-| Unique emails | `UNIQUE` on `users.email` |
-| Valid relationships | Foreign keys with `ON DELETE RESTRICT` |
-| Non-negative prices, positive durations | `CHECK` constraints |
-| Valid roles and statuses | PostgreSQL enums |
-| Fast lookups | Indexes on customer, service, and status/date |
+| Unique emails | `UNIQUE` constraint |
+| Valid relationships | Foreign keys |
+| Preservation of referenced records | `ON DELETE RESTRICT` |
+| Non-negative prices | `CHECK` constraints |
+| Positive durations | `CHECK` constraints |
+| Valid roles and booking statuses | PostgreSQL enums |
+| Efficient common lookups | Indexes on customer, service, and status/date fields |
 
-### Adding capacity-aware booking (not implemented)
+### Future capacity-aware booking
 
-If a service needed to reject overlapping bookings, the clean approach is a PostgreSQL exclusion constraint, so the database rejects the conflict even when requests race:
+Capacity enforcement is not implemented.
 
-```sql
-CREATE EXTENSION IF NOT EXISTS btree_gist;
+Possible extensions include:
 
-ALTER TABLE bookings ADD COLUMN ends_at timestamptz NOT NULL;
-
-ALTER TABLE bookings ADD CONSTRAINT no_overlapping_bookings
-  EXCLUDE USING gist (
-    service_id WITH =,
-    tstzrange(scheduled_at, ends_at) WITH &&
-  ) WHERE (status IN ('PENDING', 'CONFIRMED', 'IN_PROGRESS'));
-```
-
-- `ends_at` is stored explicitly because `timestamptz + interval` is not immutable and cannot be used inside an index expression.
-- The API would catch the exclusion violation and return `409 Conflict`.
-- For limited capacity (N slots instead of one), lock the service row with `SELECT ... FOR UPDATE`, count overlapping active bookings, and insert only if under capacity.
+- Staff or resource assignments.
+- An explicit booking end time.
+- Database exclusion constraints for single-resource overlap prevention.
+- Resource-level locking and overlap checks for limited capacity.
+- `409 Conflict` responses when a requested reservation cannot be accepted.
 
 ## Technology Stack
 
@@ -177,11 +183,15 @@ ALTER TABLE bookings ADD CONSTRAINT no_overlapping_bookings
 |---|---|
 | Frontend | Next.js App Router, React, TypeScript, Tailwind CSS |
 | Backend | Python 3.11+, FastAPI, Pydantic |
-| Persistence | SQLAlchemy (synchronous), Psycopg 3, PostgreSQL |
+| Persistence | Synchronous SQLAlchemy, Psycopg 3, PostgreSQL |
 | Migrations | Alembic |
 | Authentication | JWT, Argon2 password hashing |
-| Local infrastructure | Docker, Docker Compose |
-| Hosting | Vercel (frontend), Render (backend), Neon (database) |
+| Code quality | Prettier, Tailwind Prettier plugin, ESLint, TypeScript |
+| CI | GitHub Actions |
+| Security checks | Gitleaks, npm audit, Trivy |
+| Container tooling | Docker, Docker Compose, Docker Buildx |
+| Container registry | GitHub Container Registry |
+| Hosting | Vercel, Render, Neon |
 
 ## Architecture
 
@@ -189,8 +199,8 @@ ALTER TABLE bookings ADD CONSTRAINT no_overlapping_bookings
 Browser
    │ HTTPS
    ▼
-Next.js application (server layer holds the session cookie)
-   │ server-side requests with Authorization header
+Next.js application
+   │ Server-side requests with Authorization header
    ▼
 FastAPI REST API
    │ SQLAlchemy / Psycopg 3
@@ -198,33 +208,40 @@ FastAPI REST API
 PostgreSQL
 ```
 
-The Next.js server layer stores the session in an HTTP-only cookie and forwards authenticated requests to FastAPI. The browser never sees the JWT. Database credentials and the JWT signing secret exist only in backend configuration.
+The Next.js server layer manages the session through an HTTP-only cookie and forwards authenticated requests to FastAPI.
+
+The JWT is not exposed to browser JavaScript. Database credentials and the JWT signing secret belong in backend configuration.
 
 ### Backend layering
 
 ```text
-api/ (routers)  →  services (business rules)  →  models (SQLAlchemy)
-        ↑                      ↑
-    schemas (Pydantic)     core (config, security, errors)
+API routers → Service layer → SQLAlchemy models
+     │              │
+ Pydantic       Configuration,
+ schemas        security, errors
 ```
 
-- **Routers** parse requests, call a service, and shape responses. They hold no business logic.
-- **Services** hold the rules: transition validation, ownership checks, price snapshots, and transactions.
-- **Schemas** (Pydantic) are separate from **models** (SQLAlchemy), so API contracts and table definitions can change independently.
-- **Centralized exception handlers** map domain errors to HTTP responses with a consistent body.
+- **Routers:** request handling and response shaping.
+- **Services:** business rules, ownership checks, status transitions, and transactions.
+- **Schemas:** API request and response validation.
+- **Models:** database mappings and relationships.
+- **Exception handlers:** consistent mapping of application errors to HTTP responses.
 
 ### Repository structure
 
 ```text
 servicedesk/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
 ├── backend/
 │   ├── app/
 │   │   ├── api/
-│   │   ├── commands/       # CLI, e.g. create_admin
-│   │   ├── core/           # config, security, DB session, error handlers
+│   │   ├── commands/
+│   │   ├── core/
 │   │   ├── models/
 │   │   └── schemas/
-│   ├── migrations/         # Alembic
+│   ├── migrations/
 │   ├── scripts/
 │   ├── tests/
 │   ├── Dockerfile
@@ -233,9 +250,11 @@ servicedesk/
 ├── frontend/
 │   ├── src/
 │   │   ├── app/
+│   │   ├── components/
 │   │   └── lib/
 │   ├── Dockerfile
-│   └── package.json
+│   ├── package.json
+│   └── package-lock.json
 ├── docs/
 │   └── architecture.md
 ├── compose.yaml
@@ -245,13 +264,19 @@ servicedesk/
 
 ## Authentication and Authorization
 
-- **Passwords:** hashed with Argon2. Registration validates email format and password length.
-- **Tokens:** JWT with `sub`, `iat`, `exp`, `iss`, and `aud` claims. Default lifetime is 30 minutes (`ACCESS_TOKEN_EXPIRE_MINUTES`). Expired or malformed tokens return `401` with `WWW-Authenticate: Bearer`, without revealing which check failed.
-- **Roles:** `CUSTOMER` and `ADMIN`. Registration never accepts a role. The first admin is created through a CLI command.
-- **RBAC:** role-checking dependencies guard admin endpoints. Frontend routes are also role-protected, but the backend is the source of truth.
-- **Session cookies:** HTTP-only, `SameSite=Lax`, and `Secure` with a `__Host-` prefix in production.
-- **CSRF:** the frontend validates the request origin on mutations against `APP_ORIGIN`.
-- **Login responses** are sent with `Cache-Control: no-store`.
+- Passwords are hashed with Argon2.
+- Registration validates email format and password length.
+- JWT claims include `sub`, `iat`, `exp`, `iss`, and `aud`.
+- Token lifetime is configured through `ACCESS_TOKEN_EXPIRE_MINUTES`.
+- Invalid or expired tokens return `401 Unauthorized`.
+- Roles are `CUSTOMER` and `ADMIN`.
+- Registration does not accept an administrator role.
+- The initial administrator is created through a CLI command.
+- Backend role checks are the source of truth for authorization.
+- Session cookies are HTTP-only and use `SameSite=Lax`.
+- Production cookies use `Secure` and a `__Host-` prefix.
+- Frontend mutation requests validate their origin against `APP_ORIGIN`.
+- Login responses use `Cache-Control: no-store`.
 
 ## Data Model
 
@@ -296,41 +321,55 @@ erDiagram
     }
 ```
 
-**Relationships**
-- One user has many bookings. A user with bookings cannot be deleted.
-- One service has many bookings. A service with bookings cannot be deleted, only deactivated.
-- `total_price` and `duration_minutes` on a booking are snapshots of the service at creation time.
+### Design notes
 
-**Design notes**
-- UUID primary keys and timezone-aware timestamps throughout.
-- `updated_at` is maintained by SQLAlchemy on application updates, not by a database trigger, so raw SQL edits will not touch it.
-- Schema changes go through Alembic migrations only.
+- UUID primary keys.
+- Timezone-aware timestamps.
+- Price and duration snapshots on bookings.
+- Referenced users and services cannot be deleted.
+- `updated_at` is maintained on application updates through SQLAlchemy, not through a database trigger.
+- Schema changes are managed with Alembic migrations.
 
 ## API Overview
 
-Interactive documentation is available at `/docs` (Swagger UI) and `/openapi.json`.
+Interactive documentation is available at `/docs`. The OpenAPI schema is available at `/openapi.json`.
 
 | Module | Operations | Access |
 |---|---|---|
-| Authentication | Register, Login, Get profile | Public / authenticated |
-| Services | Create, Read, Update, Delete or deactivate | Read: authenticated. Write: admin |
-| Bookings | Create, List own, Get details, Cancel | Customer (own bookings only) |
-| Admin | List all bookings, Update booking status | Admin |
-| Users | List users | Admin |
+| Authentication | Register, login, profile | Public / authenticated |
+| Services | Read, create, update, delete or deactivate | Read: authenticated; write: administrator |
+| Bookings | Create, list own, details, cancel | Customer, own bookings only |
+| Administration | List bookings, update status | Administrator |
+| Users | List users | Administrator |
 
-- List endpoints support pagination, filtering, and sorting.
-- Responses use appropriate status codes: `201` create, `401` unauthenticated, `403` wrong role, `404` not found or not yours, `409` conflict or invalid transition, `422` validation.
-- Request and response bodies are validated with Pydantic.
+Common response codes:
 
-**Testing protected endpoints in Swagger:** log in through `POST /api/v1/auth/login`, copy the `access_token`, click **Authorize**, and paste the token without the `Bearer` prefix.
+| Status | Meaning |
+|---|---|
+| `201` | Resource created |
+| `401` | Unauthenticated or invalid token |
+| `403` | Insufficient role |
+| `404` | Resource missing or not accessible to the customer |
+| `409` | Conflict or invalid status transition |
+| `422` | Request validation failure |
+
+**Swagger authentication:** log in through `POST /api/v1/auth/login`, copy `access_token`, click **Authorize**, and enter the token without the `Bearer` prefix.
 
 ## Run Locally
 
 ### Prerequisites
 
-- Git, Docker, and Docker Compose
+For Docker-based setup:
 
-For development outside Docker: Python 3.11+, Node.js 22 with npm, and PostgreSQL.
+- Git
+- Docker
+- Docker Compose
+
+For development without Docker:
+
+- Python 3.11+
+- Node.js 22 and npm
+- PostgreSQL
 
 ### 1. Clone
 
@@ -345,17 +384,21 @@ cd servicedesk
 cp .env.example .env
 ```
 
-Edit `.env`:
+Review and update the values before starting the application.
 
 | Variable | Purpose |
 |---|---|
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Local database credentials |
-| `DOCKER_DATABASE_URL` | Must use the `postgresql+psycopg` driver, host `db`, port `5432`, with percent-encoded credentials |
-| `JWT_SECRET` | At least 32 random characters |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | Token lifetime, for example `30` |
+| `POSTGRES_DB` | Local database name |
+| `POSTGRES_USER` | Local database user |
+| `POSTGRES_PASSWORD` | Local database password |
+| `DOCKER_DATABASE_URL` | SQLAlchemy URL using `postgresql+psycopg`, host `db`, and port `5432` |
+| `JWT_SECRET` | Long, randomly generated signing secret |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | Access token lifetime |
 | `APP_ORIGIN` | `http://localhost:3000` locally |
 
-> Starting the stack runs migrations. If you already have a local database, back it up first and do not overwrite an existing `.env`.
+Percent-encode special characters in database URL credentials.
+
+> Starting the stack runs migrations. Back up existing databases before applying migrations. Do not overwrite an existing environment file without reviewing it.
 
 ### 3. Start the stack
 
@@ -368,9 +411,9 @@ docker compose --env-file .env ps
 |---|---|
 | Frontend | http://localhost:3000 |
 | Backend | http://localhost:8000 |
-| API docs | http://localhost:8000/docs |
+| API documentation | http://localhost:8000/docs |
 | Application PostgreSQL | localhost:5433 |
-| Test PostgreSQL | localhost:5434 |
+| Test PostgreSQL, when started separately | localhost:5434 |
 
 ### 4. Create an administrator
 
@@ -381,16 +424,18 @@ docker compose --env-file .env exec backend \
   --name "ServiceDesk Administrator"
 ```
 
-The command prompts for a password (minimum 12 characters). An existing account with the same email is left unchanged. This targets the local database only.
+The command prompts for a password with a minimum length of 12 characters.
 
-### 5. Verify
+An existing account with the same email is left unchanged. This command targets the local database, not the deployed database.
+
+### 5. Verify backend health
 
 ```bash
 curl --fail http://localhost:8000/health
 curl --fail http://localhost:8000/health/ready
 ```
 
-### Stop
+### Stop the stack
 
 ```bash
 docker compose --env-file .env down
@@ -398,151 +443,372 @@ docker compose --env-file .env down
 
 Do not add `-v` unless you intend to delete the database volume.
 
-### Running without Docker
+### Run without Docker
+
+Configure `backend/.env` from `backend/.env.example`, prepare PostgreSQL, and apply the required Alembic migrations before starting the backend.
 
 ```bash
-# Backend
+# From the repository root
 python3.11 -m venv backend/.venv
 source backend/.venv/bin/activate
+
 cd backend
 pip install -r requirements-dev.txt
-uvicorn app.main:app --reload   # configure backend/.env from backend/.env.example first
+uvicorn app.main:app --reload
+```
 
-# Frontend (new terminal)
+In another terminal:
+
+```bash
 cd frontend
 npm ci
 npm run dev
 ```
 
-## Testing
+## Testing and Code Quality
 
-### Backend
+### Backend integration tests
 
-Integration tests use an isolated PostgreSQL service and a private `backend/.env.test` (never committed).
+Integration tests use an isolated PostgreSQL instance and a private `backend/.env.test` file.
 
 ```bash
-# from the repository root
-docker compose --env-file backend/.env.test -f compose.test.yaml up -d postgres-test
+# From the repository root
+docker compose \
+  --env-file backend/.env.test \
+  -f compose.test.yaml \
+  up -d postgres-test
 
-# then, with the backend virtualenv active
+# With the backend virtual environment active
 cd backend
 python scripts/run_integration_tests.py
 ```
 
-The runner validates that the database URL targets `127.0.0.1:5434` with the `servicedesk_test` user and database before running anything.
+The runner checks that the database URL targets the expected test database at `127.0.0.1:5434` before executing tests.
 
-Migration round-trip check (runs downgrades, so it must only ever target the test database):
+### Migration round-trip verification
 
 ```bash
+cd backend
 python scripts/verify_test_migrations.py
 ```
 
-<!-- TODO: list what the tests cover, e.g. auth, RBAC, every status transition pair, ownership checks, duplicate registration. -->
+> This command runs downgrades. Use it only against the isolated test database, never against production.
 
-### Frontend
+### Frontend checks
 
 ```bash
 cd frontend
+npm ci
+npx prettier --check .
 npm run lint
+npx tsc --noEmit
+npm test --if-present
 npm run build
 ```
 
+`npm test --if-present` runs tests only when a `test` script exists. Its successful exit does not establish that a frontend test suite exists.
+
+### Fix formatting
+
+```bash
+cd frontend
+npx prettier --write .
+npx prettier --check .
+```
+
+Review and commit formatting changes before pushing. CI checks formatting; it does not automatically commit fixes.
+
+## Continuous Integration
+
+The frontend workflow is defined in:
+
+```text
+.github/workflows/ci.yml
+```
+
+### Triggers
+
+The workflow is configured for:
+
+- Pushes to `main`.
+- Pull requests targeting `main`.
+- Manual runs through `workflow_dispatch`.
+
+Manual runs require the workflow to exist on the repository's default branch.
+
+The workflow has no top-level path filter. Instead, a change-detection job determines whether frontend-specific jobs are required.
+
+Frontend work is triggered by changes to:
+
+```text
+frontend/**
+.github/workflows/ci.yml
+```
+
+Manual runs force frontend verification when the workflow's manual-run override is enabled.
+
+### Pipeline
+
+```text
+Secrets scan ───────────────────────────────┐
+                                            │
+Detect frontend changes                     │
+          │                                 │
+          ▼                                 │
+Format → Lint → Typecheck → Tests → Build    │
+          │                                 │
+          └──────────────┬──────────────────┘
+                         ▼
+                   Docker build
+                         │
+                         ▼
+                    Trivy scan
+                         │
+                         ▼
+             Publish image on push events
+                         │
+                         ▼
+                  Frontend CI gate
+```
+
+### Jobs
+
+| Job | Purpose |
+|---|---|
+| `secrets-scan` | Runs Gitleaks regardless of changed paths |
+| `changes` | Determines whether frontend verification is needed |
+| `verify` | Installs dependencies and checks formatting, linting, types, optional tests, and the production build |
+| `docker` | Builds and scans the frontend image; publishes on push events |
+| `ci-gate` | Validates required job results and provides a stable final check |
+
+### Blocking and informational checks
+
+| Check | Policy |
+|---|---|
+| Gitleaks | Blocking |
+| Change detection | Blocking |
+| Prettier | Blocking |
+| ESLint | Blocking |
+| TypeScript | Blocking |
+| Frontend tests, when configured | Blocking |
+| Next.js production build | Blocking |
+| Docker build | Blocking |
+| npm dependency vulnerability findings | Report-only |
+| Trivy vulnerability findings | Report-only |
+| Image publication on push events | Blocking |
+
+The dependency audit uses:
+
+```bash
+npm audit --omit=dev --audit-level=high
+```
+
+It is configured with `continue-on-error: true`.
+
+Trivy reports high and critical vulnerabilities with available fixes. Its `exit-code: "0"` makes vulnerability findings informational. Action setup or execution errors can still fail the job.
+
+### Docker image publication
+
+The image is built once, loaded locally, and scanned. The existing local image is then pushed without rebuilding.
+
+On push events, the workflow publishes to GitHub Container Registry with:
+
+- A short commit SHA tag.
+- A `latest` tag for `main`.
+
+Pull requests and manual runs build and scan the image but do not publish it under the current push-only conditions.
+
+Publishing to GHCR is separate from deployment to Vercel and Render. This workflow does not itself deploy those applications.
+
+### Required status check
+
+Configure **Frontend CI gate** as the required check in branch protection or a repository ruleset.
+
+The gate runs even if another job fails or is skipped. It requires:
+
+- Successful change detection.
+- A successful secrets scan.
+- Successful verification and Docker jobs when frontend work is required.
+- Skipped frontend jobs when frontend work is not required.
+
+Do not treat a skipped downstream job alone as proof that upstream checks passed.
+
+### Performance and permissions
+
+- npm's download cache reduces dependency installation overhead.
+- Next.js build cache speeds up subsequent builds.
+- Docker Buildx uses GitHub Actions layer caching.
+- Superseded pull-request runs are cancelled.
+- Active `main` runs are not cancelled by the workflow's cancellation setting.
+- Default token permissions are read-only.
+- The Docker job requests package-write permission for publication.
+
+Organization-owned repositories must configure the license required by the selected Gitleaks action.
+
+### Running and retrying CI
+
+To start a manual run:
+
+```text
+Actions → Frontend CI → Run workflow
+```
+
+To retry failures on the same commit:
+
+```text
+Actions → failed run → Re-run jobs → Re-run failed jobs
+```
+
+Or:
+
+```bash
+gh run rerun RUN_ID --failed
+```
+
+A retry uses the original commit. After changing source code or workflow configuration, push the fix and inspect the new run.
+
+Formatting, linting, typechecking, tests, and building are steps within one `verify` job. Retrying that job restarts it from the beginning.
+
 ## Deployment
 
-| Component | Provider | Notes |
+| Component | Provider | Configuration |
 |---|---|---|
-| Next.js frontend | Vercel | Root directory `frontend` |
-| FastAPI backend | Render | Docker runtime, root `backend`, health check `/health/ready` |
-| PostgreSQL | Neon | TLS required |
+| Frontend | Vercel | Root directory: `frontend` |
+| Backend | Render | Docker runtime; root directory: `backend` |
+| Database | Neon | PostgreSQL with TLS |
 
-**Vercel environment**
+### Vercel environment
 
 ```dotenv
 BACKEND_API_URL=https://servicedesk-kjrm.onrender.com
 APP_ORIGIN=https://servicedesk-bay.vercel.app
 ```
 
-`APP_ORIGIN` must exactly match the deployed frontend origin, or mutations are rejected. Redeploy after changing environment variables. Never put database credentials or the JWT secret in Vercel.
+`APP_ORIGIN` must match the deployed frontend origin.
 
-**Render environment:** `DATABASE_URL`, `JWT_SECRET`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `PORT`.
+Redeploy after changing environment variables. Keep database credentials and the JWT signing secret out of frontend configuration.
 
-**Database:** migrations were applied to Neon with Alembic (current revision `6fdc72762a4f`). Local and deployed databases are independent, so local accounts do not exist online.
+### Render environment
+
+Configure the backend's required settings, including:
+
+```text
+DATABASE_URL
+JWT_SECRET
+ACCESS_TOKEN_EXPIRE_MINUTES
+PORT
+```
+
+Set the health-check path to:
+
+```text
+/health/ready
+```
+
+### Database migrations
+
+Apply schema changes using Alembic.
+
+Local, test, and deployed databases are independent. Creating an account locally does not create it in the deployed application.
+
+Check the current migration revision rather than relying on a revision copied into documentation:
+
+```bash
+alembic current
+```
 
 ## Technical Decisions
 
-| Decision | Reasoning |
+| Decision | Reason |
 |---|---|
-| Synchronous SQLAlchemy | Simpler to reason about and test. The workload is I/O-light and FastAPI runs sync handlers in a threadpool. |
-| Layered backend (router → service → model) | Business rules are testable without HTTP, and routers stay thin. |
-| Soft deactivation of services | Preserves booking history and satisfies the foreign key restriction. |
-| Price and duration snapshots on bookings | Historical bookings stay correct after catalog edits. |
-| Single transition map | One source of truth for lifecycle rules, covered by tests. |
-| Row lock for status changes | Serializes competing updates so validation always sees the latest status. |
-| 404 instead of 403 for others' bookings | Prevents enumeration of booking IDs. |
-| Session cookie via Next.js server layer | Keeps the JWT out of browser JavaScript, which reduces XSS exposure. |
-| Argon2 | Current recommended password hashing, memory-hard. |
-| Alembic-only schema changes | Reproducible schema across local, test, and deployed databases. |
+| Synchronous SQLAlchemy | Straightforward transaction handling and testing |
+| Layered backend | Keeps business rules separate from HTTP handlers |
+| Service deactivation | Preserves booking history |
+| Price and duration snapshots | Protects historical booking values from catalog edits |
+| Central transition map | One source of truth for booking lifecycle rules |
+| Row locks for status changes | Serializes competing booking updates |
+| Ownership-scoped queries | Prevents access to other customers' bookings |
+| HTTP-only session cookie | Keeps tokens out of browser JavaScript |
+| Argon2 password hashing | Memory-hard password hashing |
+| Alembic migrations | Reproducible schema changes |
+| Final CI gate | Explicitly validates upstream results |
+| Scan before image publication | Provides vulnerability visibility before publishing |
 
 ## Scaling and Performance Notes
 
-- **Likely bottlenecks:** the admin booking list (large result sets), the public service listing (read-heavy), and status updates on hot rows.
-- **Already in place:** pagination on list endpoints, indexes for customer history, service lookup, and status/date filters, and eager loading where relations are returned to avoid N+1 queries.
-- **Redis caching (not implemented):** cache the active service list under a key such as `services:list:{filters}` with a short TTL (30 to 60 seconds). Invalidate on any service create, update, or deactivate. Bookings and anything user-specific should not be cached.
-- **Horizontal scaling:** the API is stateless because the JWT carries identity, so multiple backend instances can run behind a load balancer. Add a connection pooler (such as PgBouncer or Neon's pooled endpoint) so instance count does not exhaust database connections.
-- **Further steps:** read replicas for reporting queries, background workers for notifications, and rate limiting on login and registration.
+Potential bottlenecks include large administrator booking lists, read-heavy service catalog queries, and competing updates to individual bookings.
+
+Current measures include pagination and indexes for common access patterns.
+
+Potential extensions:
+
+- Cache active service listings with short TTLs and explicit invalidation.
+- Add connection pooling for multiple backend instances.
+- Add rate limiting to registration and login.
+- Move notifications into background workers.
+- Add read replicas for reporting workloads.
+- Introduce staff/resource capacity and reservation conflict handling.
+- Add dedicated frontend tests and backend CI automation.
+
+User-specific booking data requires careful authorization and cache isolation; it should not be placed in a shared public cache.
 
 ## Known Limitations
 
-- No capacity or overlap prevention: bookings are requests (see [Concurrency](#concurrency-and-data-integrity) for the design to add it).
-- No administrative "reopen" flow for completed or cancelled bookings.
+- Bookings are requests, not guaranteed capacity reservations.
+- No overlap prevention or staff scheduling.
+- No reopening of completed or cancelled bookings.
 - No Redis caching, background jobs, WebSockets, or refresh tokens.
-- The Render free tier sleeps after inactivity, so the first request can be slow.
-
-## Screenshots
-
-<!-- TODO: add images to docs/screenshots/ and uncomment. -->
-
-<!--
-| Page | Screenshot |
-|---|---|
-| Login | ![Login](docs/screenshots/login.png) |
-| Service listing | ![Services](docs/screenshots/services.png) |
-| Booking creation | ![Booking](docs/screenshots/booking-create.png) |
-| My bookings | ![My bookings](docs/screenshots/my-bookings.png) |
-| Admin dashboard | ![Admin](docs/screenshots/admin-dashboard.png) |
-| Admin bookings | ![Admin bookings](docs/screenshots/admin-bookings.png) |
-| Empty state | ![Empty](docs/screenshots/empty-state.png) |
-| Error state | ![Error](docs/screenshots/error-state.png) |
--->
+- Frontend tests are optional in CI until a `test` script is configured.
+- Dependency and image vulnerability findings are currently report-only.
+- The frontend workflow does not run backend integration tests or migration checks.
+- GHCR publication does not automatically deploy the hosted application.
+- Free-tier backend hosting can cause cold-start delays.
 
 ## Reviewer Walkthrough
 
-1. Open the live app and register a customer account.
-2. Browse the service catalog and open a service.
-3. Submit a booking and find it in **My bookings**.
-4. Cancel a pending booking to see the cancellation rule.
-5. Log in with the administrator credentials supplied with the submission.
-6. Review services (create, edit, deactivate) and all bookings (filter by status and date).
-7. Move a booking through `PENDING → CONFIRMED → IN_PROGRESS → COMPLETED`, then try an invalid transition to see the `409`.
-8. Return to the customer account to see the updated status.
+1. Open the live application and register a customer account.
+2. Browse the catalog and open a service.
+3. Submit a booking with a future preferred date/time.
+4. Find the request in **My bookings**.
+5. Cancel a pending booking to exercise the cancellation rule.
+6. Log in with the administrator credentials supplied with the submission.
+7. Create, edit, or deactivate a service.
+8. Review bookings and filter by status or date.
+9. Move a booking through:
+   `PENDING → CONFIRMED → IN_PROGRESS → COMPLETED`.
+10. Try an invalid transition and confirm it is rejected.
+11. Return to the customer account to view the updated status.
+12. Review the GitHub Actions run for the submitted commit.
 
 ## Troubleshooting
 
 | Issue | Resolution |
 |---|---|
-| First request times out | The free backend is waking. Open `/health/ready`, wait for success, retry. |
-| "Configuration unavailable" in the frontend | Check `BACKEND_API_URL` and `APP_ORIGIN`, then redeploy. |
-| Mutation rejected for origin | `APP_ORIGIN` must exactly match the browser's origin. |
-| Local account does not work online | Register again on the deployed app. Databases are separate. |
-| Render cannot find the Dockerfile | Check the root directory (`backend`) and Dockerfile path. |
-| Backend reports missing settings | Set all required Render environment variables. |
-| Vercel build runs `next run build` | Use `npm run build`. |
+| First backend request times out | Open `/health/ready`, wait for the backend to wake, then retry |
+| Frontend reports configuration unavailable | Check `BACKEND_API_URL` and `APP_ORIGIN`, then redeploy |
+| Mutation rejected because of origin | Match `APP_ORIGIN` to the browser's origin |
+| Local account does not work online | Register separately on the deployed application |
+| Render cannot find the Dockerfile | Check the backend root directory and Dockerfile path |
+| Backend reports missing settings | Configure all required backend environment variables |
+| Incorrect Vercel build command | Use `npm run build`, not `next run build` |
+| No manual workflow button | Add `workflow_dispatch` and commit the workflow to the default branch |
+| Prettier fails CI | Run `npx prettier --write .` inside `frontend`, review, commit, and push |
+| TypeScript cannot find `LayoutProps` | Generate supported Next.js types before typechecking, or use explicit layout props |
+| Gate reports literal `\$1`, `\$2`, `\$3` | Remove backslashes from shell argument references or use direct result validation |
+| Gate fails after another job fails | Fix the upstream job; the gate is enforcing its result |
+| Action version cannot be resolved | Use a verified release tag or commit SHA |
+| A rerun still shows an old error | Check the run's commit SHA; retries use the original commit |
+| Manual run skips frontend jobs | Check that manual events force the frontend output to `true` |
+| Docker job does not publish during a manual run | Publication is restricted to push events |
 
 ## Submission
 
 - **Repository:** https://github.com/Yudeat/servicedesk
 - **Live application:** https://servicedesk-bay.vercel.app
+- **Backend API:** https://servicedesk-kjrm.onrender.com
+- **API documentation:** https://servicedesk-kjrm.onrender.com/docs
 - **Demo video:** https://youtu.be/b2GQPgpR_vU
-- **Administrator access:** supplied with the submission
+- **Frontend CI:** https://github.com/Yudeat/servicedesk/actions/workflows/ci.yml
+- **Administrator access:** supplied separately with the submission
 
-Passwords, JWT secrets, database connection strings, private environment files, and database backups are never committed. The committed `.env.example` files contain placeholders only.
+Passwords, JWT secrets, database connection strings, private environment files, and database backups must never be committed. Committed environment examples contain placeholders only.
