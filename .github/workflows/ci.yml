@@ -3,6 +3,7 @@ name: Frontend CI
 # Always trigger so required checks are reported.
 # The changes job determines whether frontend verification is needed.
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
